@@ -18,7 +18,15 @@
 .vf-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px}
 @media(max-width:640px){.vf-grid{grid-template-columns:minmax(0,1fr)}.vf-grid>.vf-f{grid-column:auto!important}}
 .vf-f label{display:block;font-size:12px;color:var(--text3);margin-bottom:3px}
-.vf-f input,.vf-f textarea{width:100%;box-sizing:border-box;padding:7px 10px;border:0.5px solid var(--border2);border-radius:var(--radius);font-size:13px;font-family:inherit;background:var(--bg);color:var(--text)}
+.vf-f input,.vf-f textarea{width:100%;box-sizing:border-box;padding:10px 11px;min-height:40px;line-height:1.45;border:0.5px solid var(--border2);border-radius:var(--radius);font-size:13px;font-family:inherit;background:var(--bg);color:var(--text)}
+.vf-f textarea{min-height:76px;resize:vertical}
+.vf-ck{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px}
+@media(max-width:640px){.vf-ck{grid-template-columns:minmax(0,1fr)}}
+.vf-ck label{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text);padding:5px 0;cursor:pointer}
+.vf-ck input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;flex-shrink:0;accent-color:var(--maroon)}
+.vf-ck .vf-sz{display:inline-flex;gap:4px;margin-left:4px}
+.vf-ck .vf-sz .vf-yn{padding:3px 8px;font-size:12px}
+.vf-ck input[type=text]{padding:6px 9px;min-height:0}
 .vf-ynrow{display:flex;gap:6px;flex-wrap:wrap}
 .vf-yn{font-size:12.5px;padding:6px 12px;border:1px dashed var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text2);cursor:pointer;font-family:inherit}
 .vf-yn.is-on{border:2px solid var(--maroon);background:var(--maroon-tint);color:var(--text);font-weight:600}
@@ -17612,31 +17620,48 @@ const VENUE_FIELDS = [
   {sec:'Office and day-of contacts', icon:'ti-phone', fields:[
     {k:'officePhone', l:'Office #', ph:'201-555-0100'}, {k:'officeEmail', l:'Office email', ph:'office@venue.org'},
     {k:'custodianName', l:'Custodian / day-of name'}, {k:'custodianPhone', l:'Custodian / day-of #'},
-    {k:'contact', l:'Other contacts', w:'full', ph:'Manager name, events coordinator, etc.'} ]},
+    {k:'contact', ta:true, l:'Other contacts', w:'full', ph:'Manager name, events coordinator, etc.'} ]},
   {sec:'Getting in', icon:'ti-key', fields:[
     {k:'accessTime', l:'Access time to building', ph:'2 hrs before, or Sun from 8 AM'},
     {k:'openName', l:'Who to contact to open building'}, {k:'openPhone', l:'Their phone #'},
     {k:'doorCode', l:'Door code(s)', ph:'Front 1234#, kitchen 5678'},
-    {k:'loading', l:'Loading / entrance', w:2, ph:'Back door off the lot, ramp'},
-    {k:'parking', l:'Parking', w:2, ph:'Lot behind building'} ]},
+    {k:'loading', ta:true, l:'Loading / entrance', w:2, ph:'Back door off the lot, ramp'},
+    {k:'parking', ta:true, l:'Parking', w:2, ph:'Lot behind building'} ]},
   {sec:'Kitchens', icon:'ti-tools-kitchen-2', fields:[
     {k:'meatKitchen', l:'Meat kitchen', yn:['yes','no']}, {k:'dairyKitchen', l:'Dairy kitchen', yn:['yes','no']},
-    {k:'kitchenNotes', l:'Kitchen equipment notes', w:'full', ph:'Ovens, warmers, walk-in we can use'} ]},
+    {k:'kitchenNotes', ta:true, l:'Kitchen equipment notes', w:'full', ph:'Ovens, warmers, walk-in we can use'} ]},
+  {sec:'Venue checklist', icon:'ti-list-check', fields:[
+    {k:'has', l:'Check what applies to this venue', w:'full', checklist:true},
+    {k:'kitchenAccess', l:'Kitchen access', w:'full', yn:['free','mashgiach']} ]},
   {sec:'Room setup', icon:'ti-armchair', fields:[
     {k:'setsRoom', l:'Does venue set the room?', yn:['yes','no','partly']},
-    {k:'tablesChairs', l:'Tables and chairs on site', w:2, ph:'20 rounds (60"), 200 chairs'} ]},
+    {k:'tablesChairs', ta:true, l:'Tables and chairs on site', w:2, ph:'20 rounds (60"), 200 chairs'} ]},
   {sec:'Insurance and deposit', icon:'ti-shield', fields:[
     {k:'insuranceReq', l:'Requires proof of insurance?', yn:['yes','no']},
     {k:'insuranceFormFiles', l:"Venue's insurance form", files:true, showIf:'insuranceReq'},
     {k:'insuranceNotes', l:'Insurance details', w:'full', ta:true, showIf:'insuranceReq', ph:'Who to name as additional insured, minimum coverage, where to send it'},
     {k:'depositReq', l:'Requires security deposit?', yn:['yes','no']},
     {k:'depositAmount', l:'Deposit amount', showIf:'depositReq', ph:'$500'},
-    {k:'depositNotes', l:'Deposit details', w:2, showIf:'depositReq', ph:'Who pays, when it comes back'} ]},
+    {k:'depositNotes', ta:true, l:'Deposit details', w:2, showIf:'depositReq', ph:'Who pays, when it comes back'} ]},
   {sec:'Notes and files', icon:'ti-notes', fields:[
     {k:'notes', l:'Notes', w:'full', ta:true, ph:'Trash, elevator, anything the crew should know'},
     {k:'floorplanFiles', l:'Floor plans / photos', files:true} ]},
 ];
-const VENUE_YN_LABEL = {yes:'✓ Yes', no:'✕ No', partly:'◐ Partly'};
+const VENUE_YN_LABEL = {yes:'✓ Yes', no:'✕ No', partly:'◐ Partly', small:'Small', large:'Large',
+  free:'✓ Can access kitchen without mashgiach', mashgiach:'⚠ Mashgiach must be present to access kitchen'};
+// "Venue checklist" (Dec 2026). Keys are what gets saved; labels can be reworded safely.
+const VENUE_HAS = [
+  ['convDairy','Convection oven (dairy)'], ['convMeat','Convection oven (meat)'],
+  ['stoveDairy','Stove (dairy)'], ['stoveMeat','Stove (meat)'],
+  ['iceMachine','Ice machine'], ['shabbosWarmer','Shabbos warmer (meat)'],
+  ['walkInFridge','Walk-in fridge'], ['walkInFreezer','Walk-in freezer'],
+  ['reachInFridge','Reach-in fridge'], ['reachInFreezer','Reach-in freezer'],
+  ['needKosher','We need to kosher the kitchen'], ['glassware','Venue provides glassware'],
+  ['linens','Venue provides linens'], ['drinks','Venue provides sodas, water, juices'],
+  ['washStations','Built-in wash station(s)'], ['hardLoadKitchen','Hard load-in for kitchen'],
+  ['hardLoadBallroom','Hard load-in for ballroom'], ['noLoadDuring','Cannot load during event (no direct back-of-house access to truck)'],
+];
+const VENUE_HAS_BLANKS = 4;
 
 // Who can edit venues: everyone who can edit events, plus Josh and Barry (Dec 2026).
 function _canEditVenues(){ return !!(roles[currentRole]||{}).canEdit || ['josh','barry'].includes(currentRole); }
@@ -17660,7 +17685,7 @@ function _venueEvents(v){
   return events.filter(e=>(e.status||'booked')!=='lost' && _venueForEvent(e)===v)
     .sort((a,b)=>String(_venueEvDate(b)).localeCompare(String(_venueEvDate(a))));
 }
-function _venueFilled(v){ return VENUE_FIELDS.reduce((n,s)=>n+s.fields.filter(f=>f.files?(Array.isArray(v[f.k])&&v[f.k].length):!!String(v[f.k]||'').trim()).length,0); }
+function _venueFilled(v){ return VENUE_FIELDS.reduce((n,s)=>n+s.fields.filter(f=>f.checklist?!!(v.has&&Object.keys(v.has).length):f.files?(Array.isArray(v[f.k])&&v[f.k].length):!!String(v[f.k]||'').trim()).length,0); }
 function _venueFieldTotal(){ return VENUE_FIELDS.reduce((n,s)=>n+s.fields.length,0); }
 
 function renderVenues(){
@@ -17729,9 +17754,10 @@ function openVenueModal(id, evId, prefill){
     const span = f.w==='full' ? 'grid-column:1/-1' : f.w===2 ? 'grid-column:span 2' : '';
     const hide = f.showIf && v[f.showIf]!=='yes' ? 'display:none' : '';
     let ctl;
-    if(f.yn) ctl = `<div class="vf-ynrow">${ynBtns(f)}</div>`;
+    if(f.checklist) ctl = _vfChecklistHtml(v, can);
+    else if(f.yn) ctl = `<div class="vf-ynrow">${ynBtns(f)}</div>`;
     else if(f.files) ctl = fileBtn(f);
-    else if(f.ta) ctl = `<textarea id="vf-${f.k}" rows="2" placeholder="${esc(f.ph)}" ${can?'':'readonly'}>${esc(v[f.k])}</textarea>`;
+    else if(f.ta) ctl = `<textarea id="vf-${f.k}" rows="3" oninput="this.style.height='auto';this.style.height=(this.scrollHeight+2)+'px'" placeholder="${esc(f.ph)}" ${can?'':'readonly'}>${esc(v[f.k])}</textarea>`;
     else ctl = `<input type="text" id="vf-${f.k}" value="${esc(v[f.k])}" placeholder="${esc(f.ph)}" ${can?'':'readonly'}>`;
     return `<div class="vf-f" style="${span};${hide}" ${f.showIf?`data-showif="${f.showIf}"`:''}><label>${f.l}</label>${ctl}</div>`;
   };
@@ -17777,6 +17803,21 @@ function openVenueModal(id, evId, prefill){
   document.body.appendChild(m);
   m.addEventListener('click', e=>{ if(e.target===m) closeVenueModal(); });
 }
+function _vfChecklistHtml(v, can){
+  const esc = x => pcEsc(x||'');
+  const has = (v.has && typeof v.has==='object') ? v.has : {};
+  const dis = can ? '' : 'disabled';
+  const rows = VENUE_HAS.map(([k,l])=>{
+    const sz = k==='shabbosWarmer' ? `<span class="vf-sz">${['small','large'].map(o=>`<button type="button" class="vf-yn${v.warmerSize===o?' is-on':''}" data-yn="warmerSize" data-val="${o}" ${can?`onclick="event.preventDefault();_vfToggleYn(this)"`:'disabled'}>${VENUE_YN_LABEL[o]}</button>`).join('')}</span>` : '';
+    return `<label><input type="checkbox" data-has="${k}" ${has[k]?'checked':''} ${dis}><span>${l}</span>${sz}</label>`;
+  });
+  const custom = Array.isArray(v.hasCustom) ? v.hasCustom : [];
+  for(let i=0;i<VENUE_HAS_BLANKS;i++){
+    const c = custom[i]||{};
+    rows.push(`<label><input type="checkbox" data-hasc="${i}" ${c.on?'checked':''} ${dis}><input type="text" data-hasct="${i}" value="${esc(c.t)}" placeholder="Other item" ${can?'':'readonly'} style="flex:1"></label>`);
+  }
+  return `<div class="vf-ck">${rows.join('')}</div>`;
+}
 function closeVenueModal(){ document.getElementById('venueModal')?.remove(); _vfState=null; window._vnAddTarget=null; }
 function _vfToggleYn(btn){
   const k = btn.dataset.yn, on = btn.classList.contains('is-on');
@@ -17806,6 +17847,15 @@ function saveVenueForm(){
   v.name = name;
   VENUE_FIELDS.forEach(s=>s.fields.forEach(f=>{
     if(f.files) return;
+    if(f.checklist){
+      const has = {}; document.querySelectorAll('#venueModal input[data-has]').forEach(cb=>{ if(cb.checked) has[cb.dataset.has]=true; });
+      v.has = has;
+      const on = document.querySelector('#venueModal .vf-yn.is-on[data-yn="warmerSize"]'); v.warmerSize = on ? on.dataset.val : '';
+      const custom = [];
+      for(let i=0;i<VENUE_HAS_BLANKS;i++){ const t=(document.querySelector(`#venueModal input[data-hasct="${i}"]`)?.value||'').trim(); const cb=document.querySelector(`#venueModal input[data-hasc="${i}"]`); custom.push({t, on: !!(cb&&cb.checked&&t)}); }
+      v.hasCustom = custom.some(c=>c.t) ? custom : [];
+      return;
+    }
     if(f.yn){ const on=document.querySelector(`#venueModal .vf-yn.is-on[data-yn="${f.k}"]`); v[f.k] = on ? on.dataset.val : ''; return; }
     const el=document.getElementById('vf-'+f.k); if(el) v[f.k]=el.value.trim();
   }));
@@ -17892,6 +17942,13 @@ function _venueSheetRows(v){
   return VENUE_FIELDS.map(s=>({sec:s.sec, rows:s.fields.map(f=>{
     if(f.showIf && v[f.showIf]!=='yes') return null;
     let val;
+    if(f.checklist){
+      const has = (v.has&&typeof v.has==='object')?v.has:{};
+      const items = VENUE_HAS.filter(([k])=>has[k]).map(([k,l])=> k==='shabbosWarmer'&&v.warmerSize ? (l+' — '+v.warmerSize) : l)
+        .concat((Array.isArray(v.hasCustom)?v.hasCustom:[]).filter(c=>c.on&&c.t).map(c=>c.t));
+      val = items.map(t=>'✓ '+t).join('\n');
+      return val ? {l:'Venue has', val} : null;
+    }
     if(f.files){ const fl=Array.isArray(v[f.k])?v[f.k]:[]; val = fl.length ? fl.map(x=>x.name||'File').join(', ') : ''; }
     else if(f.yn) val = v[f.k] ? VENUE_YN_LABEL[v[f.k]] : '';
     else val = String(v[f.k]||'').trim();
