@@ -22139,16 +22139,19 @@ async function sendChangeNotifications(change, notifyDepts){
       '</div>';
     await sendGmailEmail(PRINTER_EMAIL, subject, printBody, htmlBody);
 
-    // Also email each selected person who has an email on file (backup for texts)
-    const emailed = [];
+    // Also email the selected people who have an email on file (backup for texts).
+    // ONE email to all of them, so the script's automatic copy to Kenny happens once.
+    const emailDepts = [], emailAddrs = [];
     for(const dept of (notifyDepts||[])){
       const em = deptContacts[dept] && deptContacts[dept].email;
       if(!em) continue;
-      let eok = false;
-      try{ eok = await sendGmailEmail(em, subject, printBody, htmlBody); }catch(_){ eok = false; }
-      if(eok !== false) emailed.push(dept);
+      emailDepts.push(dept); emailAddrs.push(em);
     }
-    if(emailed.length) showToast('Emailed: '+emailed.join(', '), 4000);
+    if(emailAddrs.length){
+      let eok = false;
+      try{ eok = await sendGmailEmail(emailAddrs.join(','), subject, printBody, htmlBody); }catch(_){ eok = false; }
+      if(eok !== false) showToast('Emailed: '+emailDepts.join(', '), 4000);
+    }
   }
 
   const sent   = results.filter(r=>r.ok).map(r=>r.dept).join(', ');
