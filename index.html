@@ -6,6 +6,34 @@
 <title>Premier Caterers — Operations Hub</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
 <link rel="stylesheet" href="styles.css?v=42">
+<style id="venue-css">
+.vf-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9990;display:flex;align-items:center;justify-content:center;padding:16px}
+.vf-box{background:var(--bg);border-radius:var(--radius-lg);width:100%;max-width:760px;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 8px 40px rgba(0,0,0,.25)}
+.vf-head{display:flex;gap:12px;align-items:flex-start;padding:16px 20px 12px;border-bottom:0.5px solid var(--border2);flex-wrap:wrap}
+.vf-name{font-size:19px;font-weight:600;border:0.5px solid transparent;padding:4px 6px;margin-left:-6px;width:100%;background:transparent;color:var(--text)}
+.vf-name:hover,.vf-name:focus{border-color:var(--border2)}
+.vf-body{padding:4px 20px 16px;overflow-y:auto;flex:1}
+.vf-foot{display:flex;gap:8px;align-items:center;padding:12px 20px;border-top:0.5px solid var(--border2)}
+.vf-sec{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--maroon);margin:16px 0 8px;display:flex;align-items:center;gap:6px}
+.vf-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px}
+@media(max-width:640px){.vf-grid{grid-template-columns:minmax(0,1fr)}.vf-grid>.vf-f{grid-column:auto!important}}
+.vf-f label{display:block;font-size:12px;color:var(--text3);margin-bottom:3px}
+.vf-f input,.vf-f textarea{width:100%;box-sizing:border-box;padding:7px 10px;border:0.5px solid var(--border2);border-radius:var(--radius);font-size:13px;font-family:inherit;background:var(--bg);color:var(--text)}
+.vf-ynrow{display:flex;gap:6px;flex-wrap:wrap}
+.vf-yn{font-size:12.5px;padding:6px 12px;border:1px dashed var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text2);cursor:pointer;font-family:inherit}
+.vf-yn.is-on{border:2px solid var(--maroon);background:var(--maroon-tint);color:var(--text);font-weight:600}
+.vf-note{font-size:12.5px;background:var(--bg2);border:0.5px solid var(--border2);border-radius:var(--radius);padding:8px 10px;margin:12px 0 4px}
+.vf-ev{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;padding:6px 0;border-bottom:0.5px solid var(--border)}
+.vf-pill{font-size:11.5px;padding:2px 8px;border-radius:999px}
+.vf-pill--ok{border:1.5px solid var(--green-border);color:var(--green-text);background:var(--green-bg)}
+.vf-pill--miss{border:1.5px double var(--red-border);color:var(--red-text);background:var(--red-bg)}
+.vp-item{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;padding:9px 10px;border:0.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);margin-bottom:6px;cursor:pointer;font-family:inherit;font-size:13px;color:var(--text)}
+.vp-item:hover{border-color:var(--maroon)}.vp-item.is-on{border:2px solid var(--maroon)}
+.vn-dd{position:fixed;z-index:10001;background:var(--bg);border:0.5px solid var(--border2);border-radius:var(--radius);box-shadow:0 6px 24px rgba(0,0,0,.18);max-height:260px;overflow-y:auto;padding:4px}
+.vn-dd button{display:block;width:100%;text-align:left;padding:7px 9px;border:none;background:none;border-radius:6px;cursor:pointer;font-family:inherit;font-size:13px;color:var(--text)}
+.vn-dd button:hover{background:var(--bg2)}.vn-dd .vn-add{border-top:0.5px dashed var(--border2);margin-top:4px;color:var(--maroon);font-weight:600}
+.ma-venue-note{font-size:12.5px;border:1.5px dashed var(--amber-border);background:var(--amber-bg);color:var(--amber-text);border-radius:var(--radius);padding:8px 10px;margin-bottom:12px}
+</style>
 </head>
 <body>
 
@@ -476,7 +504,7 @@ function doPost(e) {
         <div class="chipset" id="chips-shabbos"></div>
       </div>
       <div class="modal-row"><label>Cuisine / style</label><input id="m-cuisine" placeholder="e.g. traditional, Mediterranean…"></div>
-      <div class="modal-row"><label>Venue name</label><input id="m-venueName" placeholder="The venue / hall"></div>
+      <div class="modal-row"><label>Venue name</label><input id="m-venueName" autocomplete="off" onfocus="_vnOpen(this,'m-venueLocation')" oninput="_vnOpen(this,'m-venueLocation')" onblur="setTimeout(_vnClose,150)" placeholder="The venue / hall"></div>
       <div class="modal-row"><label>Venue location / address</label><input id="m-venueLocation" placeholder="123 Main St, Teaneck"></div>
     </div>
 
@@ -5866,11 +5894,7 @@ function renderDetail(e,role){
           </div>
           <div class="drow">
             <span class="dkey">Venue info</span>
-            <span class="dval">${ed&&role.canEdit
-              ? `<span style="display:flex;gap:6px;align-items:center"><input type="text" id="f-venueLink" value="${e.venueLink||'https://docs.google.com/spreadsheets/d/11wMoukDYUDcU9acm_O-iepb-du3rtzlIc7Ud3uzIPes/edit?gid=0#gid=0'}" style="flex:1;min-width:0">${pcUploadBtn(e.id,'venueLink','f-venueLink')}</span>`
-              : (e.venueLink
-                ? `<a href="${e.venueLink}" target="_blank" style="font-size:12px;color:var(--blue-mid)">Open <i class="ti ti-external-link" style="font-size:11px"></i></a>`
-                : `<a href="https://docs.google.com/spreadsheets/d/11wMoukDYUDcU9acm_O-iepb-du3rtzlIc7Ud3uzIPes/edit?gid=0#gid=0" target="_blank" style="font-size:12px;color:var(--blue-mid)">Open venue sheet <i class="ti ti-external-link" style="font-size:11px"></i></a>`)}
+            <span class="dval">${(()=>{ const _v=_venueForEvent(e); return `<button class="btn btn--sm" onclick="openEventVenue('${e.id}')"><i class="ti ti-building"></i>${_v?('Open '+pcEsc(_v.name)):'Pick or add venue'}</button>`; })()}${ed&&role.canEdit?`<input type="hidden" id="f-venueLink" value="${pcEsc(_evVenueLinkReal(e))}">`:''}
             </span>
           </div>
           <div class="drow" style="flex-direction:column;gap:8px;align-items:flex-start">
@@ -6547,7 +6571,7 @@ function drawerDocuments(inq, role, ev){
     _docBtn('Equipment list','ti-tool', !ev, ev?`_navReturnCapture('${ev.id}');showView('equipment')`:''),
     _docBtn('Caterer menu / grocery','ti-shopping-cart', !ev, ev?`window.open('${ev.catererCopyDoc || ev.catererCopyPdf || 'https://drive.google.com/drive/u/0/folders/16u6TIcojWDWqQj6pvG6z_3pg1262Wabh'}','_blank')`:''),
     _docBtn('Weekly cover sheet','ti-layout-rows', !ev, ev?`goToEventCoverSheet('${ev.weekOf||''}')`:''),
-    _docBtn('Venue sheet','ti-building', !ev, ev?(ev.venueLink?`window.open('${ev.venueLink}','_blank')`:`attachDoc('${ev.id}','venueLink')`):''),
+    _docBtn('Venue sheet','ti-building', !ev, ev?`openEventVenue('${ev.id}')`:''),
     _docBtn('Final checklist','ti-checklist', !ev, ev?`goChecklist('${ev.id}')`:''),
     _docBtn('Food labels','ti-tag', !ev, ev?`openFoodLabels('${ev.id}')`:''),
     _docBtn('Pan labels','ti-tags', !ev, ev?`window.open('grocery.html?event=${ev.id}&labels=1','_blank')`:''),
@@ -7132,7 +7156,8 @@ function _cfDocsTable(inq, role, ev, full){
     const EM = {none:[MISS,'✕ No list yet'], selecting:[DUE,'● Selecting'], quantities:[DUE,'● Quantities'], complete:[OK,'✓ Complete']}[es];
     add('Equipment list', EM[0], EM[1], `_navReturnCapture('${ev.id}');showView('equipment');setTimeout(()=>openEquipEvent('${ev.id}'),60)`, es==='none'?'Start':'Open', true);
     // Venue sheet
-    add('Venue sheet', ev.venueLink?OK:NA, ev.venueLink?'✓ On file':'○ Not attached', ev.venueLink?`window.open('${ev.venueLink}','_blank')`:`attachDoc('${ev.id}','venueLink')`, ev.venueLink?'Open':'Attach', false);
+    const _vr = _venueForEvent(ev);
+    add('Venue sheet', _vr?OK:NA, _vr?('✓ '+pcEsc(_vr.name)):'○ Not linked', `openEventVenue('${ev.id}')`, _vr?'Open':'Pick or add venue', false);
     // Floor plans
     const fp = cnt(ev.floorplanFiles) || (ev.floorplan?1:0);
     add('Floor plan(s)', fp?OK:NA, fp?('✓ '+fp+' file'+(fp===1?'':'s')):'○ None yet', `openMultiAttachModal('${ev.id}','floorplanFiles','Floor Plan(s)')`, fp?'Open':'Upload', false);
@@ -7147,7 +7172,8 @@ function _cfDocsTable(inq, role, ev, full){
       const lf = cnt(ev.linenFiles);
       add('Linen order form', lf?OK:NA, lf?('✓ '+lf+' file'+(lf===1?'':'s')):'○ None', `openMultiAttachModal('${ev.id}','linenFiles','Linen Order Form')`, lf?'Open':'Upload', false);
       const ins = cnt(ev.insuranceFiles);
-      add('Insurance', ins?OK:NA, ins?('✓ '+ins+' file'+(ins===1?'':'s')):'○ None', `openMultiAttachModal('${ev.id}','insuranceFiles','Insurance')`, ins?'Open':'Upload', false);
+      const _insReq = !!(_vr && _vr.insuranceReq==='yes');
+      add('Insurance', ins?OK:(_insReq?MISS:NA), ins?('✓ '+ins+' file'+(ins===1?'':'s')):(_insReq?'✕ Venue requires it':'○ None'), `openMultiAttachModal('${ev.id}','insuranceFiles','Insurance')`, ins?'Open':'Upload', _insReq);
       add('Client logo', ev.logoData?OK:NA, ev.logoData?'✓ On file':'○ None', ev.logoData?`window.open('${driveImgUrl(ev.logoData)}','_blank')`:`attachDoc('${ev.id}','logoData')`, ev.logoData?'Open':'Attach', false);
       const ph = cnt(ev.eventPhotoFiles);
       add('Event photos', ph?OK:NA, ph?('✓ '+ph+' file'+(ph===1?'':'s')):'○ None', `openMultiAttachModal('${ev.id}','eventPhotoFiles','Event Photos')`, ph?'Open':'Upload', false);
@@ -9921,8 +9947,8 @@ function openOtherUploads(inqId, n){
 }
 // Record lookup for the multi-file window: events by default, or the inquiry
 // itself when kind==='inq' (used by "Other uploads", which must work before booking).
-function _maRec(id, kind){ return kind==='inq' ? inquiries.find(x=>x.id===id) : events.find(x=>x.id===id); }
-function _maSave(rec, kind){ return kind==='inq' ? _saveInquiry(rec) : _saveEvent(rec); }
+function _maRec(id, kind){ return kind==='inq' ? inquiries.find(x=>x.id===id) : kind==='venue' ? venues.find(x=>x.id===id) : events.find(x=>x.id===id); }
+function _maSave(rec, kind){ if(kind==='venue'){ const r=_saveVenue(rec); setTimeout(()=>_vfRefreshFiles(rec.id),0); return r; } return kind==='inq' ? _saveInquiry(rec) : _saveEvent(rec); }
 function openMultiAttachModal(eventId, field, label, kind){
   const e = _maRec(eventId, kind); if(!e) return;
   // One-time migration: an event created before this field existed may still have
@@ -9963,6 +9989,18 @@ function openMultiAttachModal(eventId, field, label, kind){
     </div>`;
   document.body.appendChild(modal);
   modal.addEventListener('click', ev => { if(ev.target===modal) modal.remove(); });
+  // Insurance on an event: say whether the venue requires it and link the venue's own form.
+  if(field==='insuranceFiles' && !kind){
+    const vr = _venueForEvent(e);
+    if(vr && vr.insuranceReq==='yes'){
+      const forms = Array.isArray(vr.insuranceFormFiles) ? vr.insuranceFormFiles : [];
+      const note = `<div class="ma-venue-note"><b>⚠ ${pcEsc(vr.name)} requires proof of insurance.</b>`
+        + (vr.insuranceNotes ? `<div style="margin-top:4px">${pcEsc(vr.insuranceNotes)}</div>` : '')
+        + (forms.length ? `<div style="margin-top:6px">Venue's form: ${forms.map(f=>`<a href="${f.url}" target="_blank">${pcEsc(f.name||'File')}</a>`).join(' · ')}</div>` : '')
+        + `<div style="margin-top:6px"><a href="#" onclick="event.preventDefault();document.getElementById('multiAttachModal').remove();openVenueModal('${vr.id}','${e.id}')">Open venue info</a></div></div>`;
+      modal.querySelector('#maFileList')?.insertAdjacentHTML('beforebegin', note);
+    }
+  }
   _maRenderList(eventId, field, label, kind);
 }
 function _maRenderList(eventId, field, label, kind){
@@ -9991,7 +10029,7 @@ async function handleMultiAttachUpload(eventId, field, label, fileList, kind){
   // silently skipped and the success toast fired regardless.
   let ok = 0, failed = 0;
   for(const file of files){
-    const url = await uploadToStorage(kind==='inq'?('inq_'+eventId):eventId, field, file);
+    const url = await uploadToStorage(kind==='inq'?('inq_'+eventId):kind==='venue'?('venue_'+eventId):eventId, field, file);
     if(url){ e[field].push({ url, name:file.name, size:file.size, addedAt:Date.now(), source:'you' }); ok++; }
     else { failed++; }
   }
@@ -10104,8 +10142,7 @@ function renderDocBtns(e, role, inv, invStatus, invColor){
     e.insuranceDoc ? docBtn('Insurance','ti-shield',true,`openAttachModal('${e.id}','insuranceDoc','${e.insuranceDoc}','Insurance Certificate')`,e.insuranceDoc)
                    : docBtn('Insurance','ti-shield',false,`openAttachModal('${e.id}','insuranceDoc','','Insurance Certificate')`,null),
     // Venue
-    e.venueLink ? docBtn('Venue','ti-building',true,`openAttachModal('${e.id}','venueLink','${e.venueLink}','Venue')`,e.venueLink)
-                : docBtn('Venue','ti-building',false,`openAttachModal('${e.id}','venueLink','','Venue')`,null),
+    docBtn('Venue','ti-building',!!_venueForEvent(e),`openEventVenue('${e.id}')`,null),
     // Email client
     docBtn('Email','ti-mail',false,`openClientEmail('${e.id}')`,null),
     // Other 1
@@ -11188,7 +11225,7 @@ function openEditInquiryModal(id){
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
       <div class="modal-row" style="margin-bottom:0"><label>Floor plan link</label><input id="iee-floorplan" value="${esc(ev.floorplan)}"></div>
-      <div class="modal-row" style="margin-bottom:0"><label>Venue sheet link</label><input id="iee-venueLink" value="${esc(ev.venueLink)}"></div>
+      <div class="modal-row" style="margin-bottom:0"><label>Old venue link (optional)</label><input id="iee-venueLink" value="${esc(ev.venueLink)}"></div>
     </div>
     <div class="modal-row"><label>Client logo link</label><input id="iee-logoData" value="${esc(ev.logoData)}"></div>
     <div style="margin:12px 0 4px;font-size:11px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.05em">Main-event staffing</div>
@@ -11232,7 +11269,7 @@ function openEditInquiryModal(id){
       <div class="modal-row" style="margin-bottom:0"><label>Shabbos?</label><select id="ie-shabbos">${sel(shabbosOpts, inq.shabbos||'No')}</select></div>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-      <div class="modal-row" style="margin-bottom:0"><label>Venue name</label><input id="ie-venueName" value="${esc(inq.venueName)}"></div>
+      <div class="modal-row" style="margin-bottom:0"><label>Venue name</label><input id="ie-venueName" autocomplete="off" onfocus="_vnOpen(this,'ie-venueLocation')" oninput="_vnOpen(this,'ie-venueLocation')" onblur="setTimeout(_vnClose,150)" value="${esc(inq.venueName)}"></div>
       <div class="modal-row" style="margin-bottom:0"><label>Venue location</label><input id="ie-venueLocation" value="${esc(inq.venueLocation)}"></div>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
@@ -11581,7 +11618,7 @@ function openAddInquiryModal(){
         <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input id="lead-eventTBD" type="checkbox" style="margin:0"> Date not yet decided</label>
       </div>
       <div class="modal-row" style="margin-bottom:8px"><label>End date <span style="color:var(--text3);font-weight:400">(only if this runs more than one day)</span></label><input id="lead-eventEndDate" type="date"></div>
-      <div class="modal-row" style="margin-bottom:8px"><label>Venue name</label><input id="lead-venueName" placeholder="The venue / hall"></div>
+      <div class="modal-row" style="margin-bottom:8px"><label>Venue name</label><input id="lead-venueName" autocomplete="off" onfocus="_vnOpen(this,'lead-venueLocation')" oninput="_vnOpen(this,'lead-venueLocation')" onblur="setTimeout(_vnClose,150)" placeholder="The venue / hall"></div>
       <div class="modal-row" style="margin-bottom:8px"><label>Venue location / address</label><input id="lead-venueLocation" placeholder="123 Main St, Teaneck"></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <div class="modal-row" style="margin-bottom:8px"><label>Guest count</label><input id="lead-guestCount" placeholder="150"></div>
@@ -15870,7 +15907,8 @@ async function buildPacketPdfBytes(eventId, opts){
   const clientName=e.name||clientPrimary(inq)||'Client';
   const menuLink=inq.menuLink||(Array.isArray(inq.menus)&&inq.menus[0]?inq.menus[0].url:'')||'';
   const grocLink=e.catererCopyDoc||e.catererCopyPdf||'';
-  const venueLink=e.venueLink||'';
+  const venueRec=_venueForEvent(e);
+  const venueLink=venueRec?'':_evVenueLinkReal(e);
   const floorLink=e.floorplan||'';
   const logoLink=e.logoData||'';
   const ML=40, MR=572, PW=612, BOTTOM=752;
@@ -15894,7 +15932,7 @@ async function buildPacketPdfBytes(eventId, opts){
   if(opts.contract && contractObj) enclosed.push((contractObj.status==='signed'?'Signed contract':'Contract')+(opts.contractCopies>1?(' \u00d7'+opts.contractCopies):''));
   if(opts.menu && menuLink) enclosed.push('Menu'+(opts.menuCopies>1?(' \u00d7'+opts.menuCopies):''));
   if(opts.grocery && grocLink) enclosed.push('Grocery list'+(opts.groceryCopies>1?(' \u00d7'+opts.groceryCopies):''));
-  if(opts.venue && venueLink) enclosed.push('Venue sheet'+(opts.venueCopies>1?(' \u00d7'+opts.venueCopies):''));
+  if(opts.venue && (venueRec||venueLink)) enclosed.push('Venue sheet'+(opts.venueCopies>1?(' \u00d7'+opts.venueCopies):''));
   if(opts.floorplanDoc && floorLink) enclosed.push('Floor plan(s)'+(opts.floorplanCopies>1?(' \u00d7'+opts.floorplanCopies):''));
   if(opts.logo && logoLink) enclosed.push('Client logo'+(opts.logoCopies>1?(' \u00d7'+opts.logoCopies):''));
   if(opts.weeklycover && e.weekOf) enclosed.push('Weekly cover sheet'+(opts.weeklycoverCopies>1?(' \u00d7'+opts.weeklycoverCopies):''));
@@ -16200,6 +16238,7 @@ async function buildPacketPdfBytes(eventId, opts){
   if(opts.weeklycover){ for(let c=0;c<(opts.weeklycoverCopies||1);c++) drawWeeklyCoverSheet(); }
   if(opts.checklist){ for(let c=0;c<(opts.checklistCopies||1);c++) drawFinalChecklist(); }
   if(ciModel && ciModel.pid){ for(let c=0;c<(opts.clientinfoCopies||1);c++){ page(); _ciDrawPdf(doc, ciModel, 'Client info checklist', clientName+(evFull?(' \u00b7 #'+evFull):''), page); } }
+  if(opts.venue && venueRec){ for(let c=0;c<(opts.venueCopies||1);c++) _venueDrawPdf(doc, venueRec, page, clientName+(evFull?(' \u00b7 #'+evFull):'')); }
   if(opts.foodlabels){ const fl=_flData(e).lines; for(let c=0;c<(opts.foodlabelsCopies||1);c++){ page(); _flDrawPage(doc, fl, flLogo); } }
 
   // ---- merge (our vector pages + any fetched documents) via pdf-lib ----
@@ -16374,12 +16413,12 @@ function openPaperwork(arg){
       +row(!!e.weekOf,!e.weekOf,'pp-weeklycover','Weekly cover sheet', e.weekOf?('Every event for the week of '+formatDate(e.weekOf)):'No week set on this event', e.weekOf?cpx('pp-weeklycover-copies',1):'')
       +(function(){
         const grocLink = e.catererCopyDoc || e.catererCopyPdf || '';
-        const hasVenue = !!e.venueLink;
+        const _pv = _venueForEvent(e); const hasVenue = !!(_pv || _evVenueLinkReal(e));
         const hasFloor = !!e.floorplan;
         const hasLogo = !!e.logoData;
         return ''
           +row(!!grocLink,!grocLink,'pp-grocery','Grocery list',grocLink?'The caterer copy \u2014 pulled in via the Apps Script relay':'No grocery list built for this event yet', grocLink?cpx('pp-grocery-copies',1):'')
-          +row(hasVenue,!hasVenue,'pp-venue','Venue sheet',hasVenue?'Pulled in via the Apps Script relay':'No venue sheet attached yet', hasVenue?cpx('pp-venue-copies',1):'')
+          +row(hasVenue,!hasVenue,'pp-venue','Venue sheet',_pv?('Venue info for '+pcEsc(_pv.name)):hasVenue?'Old venue link \u2014 pulled in via the Apps Script relay':'No venue linked yet', hasVenue?cpx('pp-venue-copies',1):'')
           +row(hasFloor,!hasFloor,'pp-floorplan','Floor plan(s)',hasFloor?'Pulled in via the Apps Script relay':'No floor plan attached yet', hasFloor?cpx('pp-floorplan-copies',1):'')
           +row(hasLogo,!hasLogo,'pp-logo','Client logo',hasLogo?'Added as an image page':'No logo attached yet', hasLogo?cpx('pp-logo-copies',1):'');
       })()
@@ -16598,7 +16637,7 @@ const PC_DOCS = [
   {k:'contract',    label:'Contract',               icon:'ti-file-certificate', has:e=>!!(typeof contracts!=='undefined'&&contracts[e.id])},
   {k:'checklist',   label:'Final checklist',        icon:'ti-checklist',      has:e=>!!(checklists[e.id]&&checklists[e.id].length)},
   {k:'foodlabels',  label:'Food labels',            icon:'ti-tag',            has:e=>true},
-  {k:'venue',       label:'Venue sheet',            icon:'ti-building',       has:e=>!!e.venueLink, slow:true},
+  {k:'venue',       label:'Venue sheet',            icon:'ti-building',       has:e=>!!(_venueForEvent(e)||_evVenueLinkReal(e)), slow:true},
   {k:'floorplanDoc',label:'Floor plan',             icon:'ti-layout-2',       has:e=>!!e.floorplan, slow:true},
   {k:'logo',        label:'Client logo',            icon:'ti-photo',          has:e=>!!e.logoData, slow:true},
   {k:'dropoffKitchen', label:'Drop-off orders \u2014 kitchen copy', icon:'ti-truck-delivery', dropoff:true, has:o=>true},
@@ -17562,156 +17601,381 @@ function renderTrash(){
   return h;
 }
 
+// ── VENUES (Dec 2026) ─────────────────────────────────────────
+// One venue card per venue, linked to events. VENUE_FIELDS drives the form,
+// the printed venue sheet and the venue page in the paperwork packet, so all
+// three always show the same information.
+const VENUE_OLD_SHEET_ID = '11wMoukDYUDcU9acm_O-iepb-du3rtzlIc7Ud3uzIPes'; // old empty Google Sheet — no longer used
+const VENUE_FIELDS = [
+  {sec:'Location', icon:'ti-map-pin', fields:[
+    {k:'addr', l:'Address', w:2, ph:'123 Main St'}, {k:'town', l:'Town', ph:'Teaneck'}, {k:'zip', l:'Zip', ph:'07666'} ]},
+  {sec:'Office and day-of contacts', icon:'ti-phone', fields:[
+    {k:'officePhone', l:'Office #', ph:'201-555-0100'}, {k:'officeEmail', l:'Office email', ph:'office@venue.org'},
+    {k:'custodianName', l:'Custodian / day-of name'}, {k:'custodianPhone', l:'Custodian / day-of #'},
+    {k:'contact', l:'Other contacts', w:'full', ph:'Manager name, events coordinator, etc.'} ]},
+  {sec:'Getting in', icon:'ti-key', fields:[
+    {k:'accessTime', l:'Access time to building', ph:'2 hrs before, or Sun from 8 AM'},
+    {k:'openName', l:'Who to contact to open building'}, {k:'openPhone', l:'Their phone #'},
+    {k:'doorCode', l:'Door code(s)', ph:'Front 1234#, kitchen 5678'},
+    {k:'loading', l:'Loading / entrance', w:2, ph:'Back door off the lot, ramp'},
+    {k:'parking', l:'Parking', w:2, ph:'Lot behind building'} ]},
+  {sec:'Kitchens', icon:'ti-tools-kitchen-2', fields:[
+    {k:'meatKitchen', l:'Meat kitchen', yn:['yes','no']}, {k:'dairyKitchen', l:'Dairy kitchen', yn:['yes','no']},
+    {k:'kitchenNotes', l:'Kitchen equipment notes', w:'full', ph:'Ovens, warmers, walk-in we can use'} ]},
+  {sec:'Room setup', icon:'ti-armchair', fields:[
+    {k:'setsRoom', l:'Does venue set the room?', yn:['yes','no','partly']},
+    {k:'tablesChairs', l:'Tables and chairs on site', w:2, ph:'20 rounds (60"), 200 chairs'} ]},
+  {sec:'Insurance and deposit', icon:'ti-shield', fields:[
+    {k:'insuranceReq', l:'Requires proof of insurance?', yn:['yes','no']},
+    {k:'insuranceFormFiles', l:"Venue's insurance form", files:true, showIf:'insuranceReq'},
+    {k:'insuranceNotes', l:'Insurance details', w:'full', ta:true, showIf:'insuranceReq', ph:'Who to name as additional insured, minimum coverage, where to send it'},
+    {k:'depositReq', l:'Requires security deposit?', yn:['yes','no']},
+    {k:'depositAmount', l:'Deposit amount', showIf:'depositReq', ph:'$500'},
+    {k:'depositNotes', l:'Deposit details', w:2, showIf:'depositReq', ph:'Who pays, when it comes back'} ]},
+  {sec:'Notes and files', icon:'ti-notes', fields:[
+    {k:'notes', l:'Notes', w:'full', ta:true, ph:'Trash, elevator, anything the crew should know'},
+    {k:'floorplanFiles', l:'Floor plans / photos', files:true} ]},
+];
+const VENUE_YN_LABEL = {yes:'✓ Yes', no:'✕ No', partly:'◐ Partly'};
+
+// Who can edit venues: everyone who can edit events, plus Josh and Barry (Dec 2026).
+function _canEditVenues(){ return !!(roles[currentRole]||{}).canEdit || ['josh','barry'].includes(currentRole); }
+function _evVenueLinkReal(e){ const l=String((e&&e.venueLink)||'').trim(); return (l && l.indexOf(VENUE_OLD_SHEET_ID)<0) ? l : ''; }
+function _venueKey(s){ return String(s||'').toLowerCase().replace(/[^a-z0-9]/g,''); }
+function _venueMatch(name, addr){
+  const n=_venueKey(name), a=_venueKey(addr);
+  if(!n && !a) return null;
+  return (n && venues.find(v=>_venueKey(v.name)===n)) || (a && venues.find(v=>v.addr && _venueKey(v.addr)===a)) || null;
+}
+// The venue for an event: the one picked by hand (ev.venueId) wins, else a match on
+// the client's venue name / address.
+function _venueForEvent(e){
+  if(!e) return null;
+  if(e.venueId){ const v=venues.find(x=>x.id===e.venueId); if(v) return v; }
+  const inq=_beoInquiryFor(e)||{};
+  return _venueMatch(inq.venueName, inq.venueLocation||e.addr);
+}
+function _venueEvDate(e){ return e.eventDate || (typeof _dateFromWeekOfAndDay==='function' ? _dateFromWeekOfAndDay(e.weekOf, e.day) : '') || ''; }
+function _venueEvents(v){
+  return events.filter(e=>(e.status||'booked')!=='lost' && _venueForEvent(e)===v)
+    .sort((a,b)=>String(_venueEvDate(b)).localeCompare(String(_venueEvDate(a))));
+}
+function _venueFilled(v){ return VENUE_FIELDS.reduce((n,s)=>n+s.fields.filter(f=>f.files?(Array.isArray(v[f.k])&&v[f.k].length):!!String(v[f.k]||'').trim()).length,0); }
+function _venueFieldTotal(){ return VENUE_FIELDS.reduce((n,s)=>n+s.fields.length,0); }
+
 function renderVenues(){
   const esc = x => pcEsc(x||'');
+  const role = roles[currentRole]||{};
   let h = `<div class="section-header">
     <div><div class="eyebrow">Kitchen &amp; ops</div><div class="section-title">Venues</div></div>
-    <button class="btn btn--pri" onclick="openAddVenueModal()"><i class="ti ti-plus"></i> Add venue</button>
+    ${_canEditVenues()?`<button class="btn btn--pri" onclick="openAddVenueModal()"><i class="ti ti-plus"></i> Add venue</button>`:''}
   </div>`;
-
   if(venues.length === 0){
     h += `<div class="cf-panel"><div class="cf-panel__body u-empty-state">
       <i class="ti ti-building-off" aria-hidden="true"></i>
-      <div class="u-empty-state__t">No venues yet</div>
-      <div class="u-empty-state__s">Venues are automatically added when you save an event with an address, or click Add venue.</div>
+      <div class="u-empty-state__t">Start your venue list</div>
+      <div class="u-empty-state__s">Venues are added automatically when an event is saved with a venue name, or click Add venue.</div>
     </div></div>`;
     return h;
   }
-  const withAddr = venues.filter(v=>v.addr).length;
-  const withParking = venues.filter(v=>v.parking).length;
+  const needAccess = venues.filter(v=>!v.accessTime && !v.openName && !v.doorCode).length;
+  const insReq = venues.filter(v=>v.insuranceReq==='yes').length;
+  const depReq = venues.filter(v=>v.depositReq==='yes').length;
+  const yn = (val) => val==='yes'?'✓ Yes':val==='no'?'✕ No':val==='partly'?'◐ Partly':'<span class="u-faint">—</span>';
   h += `<div class="cf-tiles" style="margin-bottom:16px">
     <div class="cf-tile cf-tile--blue"><div class="cf-tile__l">Venues</div><div class="cf-tile__n">${venues.length}</div><div class="cf-tile__s">&nbsp;</div></div>
-    <div class="cf-tile ${withAddr===venues.length?'cf-tile--green':'cf-tile--yellow'}"><div class="cf-tile__l">With address</div><div class="cf-tile__n">${withAddr}</div><div class="cf-tile__s">${withAddr===venues.length?'✓ All set':'! '+(venues.length-withAddr)+' missing'}</div></div>
-    <div class="cf-tile ${withParking===venues.length?'cf-tile--green':'cf-tile--grey'}"><div class="cf-tile__l">Parking notes</div><div class="cf-tile__n">${withParking}</div><div class="cf-tile__s">${withParking===venues.length?'✓ All set':(venues.length-withParking)+' without'}</div></div>
+    <div class="cf-tile ${needAccess?'cf-tile--yellow':'cf-tile--green'}"><div class="cf-tile__l">Missing access info</div><div class="cf-tile__n">${needAccess}</div><div class="cf-tile__s">${needAccess?'! No access time, opener or code':'✓ All set'}</div></div>
+    <div class="cf-tile cf-tile--grey"><div class="cf-tile__l">Require insurance</div><div class="cf-tile__n">${insReq}</div><div class="cf-tile__s">\u{1F6E1} proof needed</div></div>
+    <div class="cf-tile cf-tile--grey"><div class="cf-tile__l">Require deposit</div><div class="cf-tile__n">${depReq}</div><div class="cf-tile__s">&nbsp;</div></div>
   </div>
-  <div id="venueDetail"></div>
   <div class="tbl-wrap"><table class="tbl tbl--click">
-    <thead><tr><th>Venue</th><th>Address</th><th>Contact</th><th>Parking</th><th>Notes</th></tr></thead>
+    <thead><tr><th>Venue</th><th>Town</th><th>Access</th><th>Meat kitchen</th><th>Dairy kitchen</th><th>Insurance</th><th>Deposit</th><th>Filled in</th></tr></thead>
     <tbody>
     ${venues.slice().sort((x,y)=>String(x.name||'').localeCompare(String(y.name||''))).map(v=>`
-      <tr onclick="openVenueDetail('${v.id}')" tabindex="0" onkeydown="if(event.key==='Enter')openVenueDetail('${v.id}')">
-        <td><b>${esc(v.name)}</b></td>
-        <td>${v.addr?esc(v.addr):'<span class="u-faint">—</span>'}</td>
-        <td>${v.contact?esc(v.contact):'<span class="u-faint">—</span>'}</td>
-        <td>${v.parking?esc(v.parking):'<span class="u-faint">—</span>'}</td>
-        <td class="u-muted">${v.notes?esc(v.notes):''}</td>
+      <tr onclick="openVenueModal('${v.id}')" tabindex="0" onkeydown="if(event.key==='Enter')openVenueModal('${v.id}')">
+        <td><b>${esc(v.name)}</b>${v.addr?`<div class="u-muted" style="font-size:12px">${esc(v.addr)}</div>`:''}</td>
+        <td>${v.town?esc(v.town):'<span class="u-faint">—</span>'}</td>
+        <td>${v.accessTime?esc(v.accessTime):'<span class="u-faint">—</span>'}</td>
+        <td>${yn(v.meatKitchen)}</td><td>${yn(v.dairyKitchen)}</td>
+        <td>${v.insuranceReq==='yes'?'\u{1F6E1} Required':yn(v.insuranceReq)}</td>
+        <td>${v.depositReq==='yes'?('✓ '+(v.depositAmount?esc(v.depositAmount):'Yes')):yn(v.depositReq)}</td>
+        <td class="u-muted">${_venueFilled(v)} of ${_venueFieldTotal()}</td>
       </tr>`).join('')}
     </tbody>
   </table></div>`;
   return h;
 }
-function openVenueDetail(id){
-  const v = venues.find(x=>x.id===id);
+
+// ---- The venue form (opens over whatever page you're on) ----
+let _vfState = null; // {id, evId, isNew, prefill}
+function openVenueDetail(id){ openVenueModal(id); }
+function editVenue(id){ openVenueModal(id); }
+function openAddVenueModal(prefill, evId){ openVenueModal(null, evId, prefill||{}); }
+function openVenueModal(id, evId, prefill){
+  const can = _canEditVenues();
+  const isNew = !id;
+  const v = isNew ? Object.assign({name:'', addr:''}, prefill||{}) : venues.find(x=>x.id===id);
   if(!v) return;
-  const el = document.getElementById('venueDetail');
-  if(!el) return;
+  _vfState = {id: isNew?null:id, evId: evId||'', isNew};
   const esc = x => pcEsc(x||'');
-  const fact = (k,val) => val ? `<div class="cf-fact"><div class="cf-fact__k">${k}</div><div class="cf-fact__v">${val}</div></div>` : '';
-  el.innerHTML = `<section class="cf-panel" style="margin-bottom:16px">
-    <div class="cf-panel__head"><h2>${esc(v.name)}</h2>
+  const ev = evId ? events.find(x=>x.id===evId) : null;
+  const ynBtns = (f) => f.yn.map(o=>`<button type="button" class="vf-yn${v[f.k]===o?' is-on':''}" data-yn="${f.k}" data-val="${o}" ${can?`onclick="_vfToggleYn(this)"`:'disabled'} aria-pressed="${v[f.k]===o}">${VENUE_YN_LABEL[o]}</button>`).join('');
+  const fileBtn = (f) => {
+    const n = Array.isArray(v[f.k]) ? v[f.k].length : 0;
+    if(isNew) return `<div class="u-muted" style="font-size:12px">Save the venue first, then add files.</div>`;
+    return `<button type="button" class="btn btn--sm" style="width:100%" onclick="openMultiAttachModal('${v.id}','${f.k}','${f.l.replace(/'/g,"\\'")}','venue')"><i class="ti ti-paperclip"></i><span data-vf-count="${f.k}">${n?('✓ '+n+' file'+(n===1?'':'s')):'○ Add file'}</span></button>`;
+  };
+  const field = (f) => {
+    const span = f.w==='full' ? 'grid-column:1/-1' : f.w===2 ? 'grid-column:span 2' : '';
+    const hide = f.showIf && v[f.showIf]!=='yes' ? 'display:none' : '';
+    let ctl;
+    if(f.yn) ctl = `<div class="vf-ynrow">${ynBtns(f)}</div>`;
+    else if(f.files) ctl = fileBtn(f);
+    else if(f.ta) ctl = `<textarea id="vf-${f.k}" rows="2" placeholder="${esc(f.ph)}" ${can?'':'readonly'}>${esc(v[f.k])}</textarea>`;
+    else ctl = `<input type="text" id="vf-${f.k}" value="${esc(v[f.k])}" placeholder="${esc(f.ph)}" ${can?'':'readonly'}>`;
+    return `<div class="vf-f" style="${span};${hide}" ${f.showIf?`data-showif="${f.showIf}"`:''}><label>${f.l}</label>${ctl}</div>`;
+  };
+  const evList = isNew ? [] : _venueEvents(v);
+  const evRows = evList.slice(0,12).map(e=>{
+    const inq=_beoInquiryFor(e)||{};
+    const nm = e.name || clientPrimary(inq) || 'Event';
+    const ins = Array.isArray(e.insuranceFiles) ? e.insuranceFiles.length : 0;
+    const insTxt = v.insuranceReq==='yes' ? (ins?`<span class="vf-pill vf-pill--ok">✓ Insurance on file</span>`:`<span class="vf-pill vf-pill--miss">✕ No insurance yet</span>`) : '';
+    return `<div class="vf-ev"><span><b>${esc(fullEventNum(e)||e.job||'')}</b> ${esc(nm)} <span class="u-muted">${esc(_venueEvDate(e))}</span></span>
+      ${v.insuranceReq==='yes'?`<button type="button" class="btn btn--ghost btn--sm" onclick="openMultiAttachModal('${e.id}','insuranceFiles','Insurance')">${insTxt}</button>`:''}</div>`;
+  }).join('');
+  const oldLink = ev ? _evVenueLinkReal(ev) : '';
+  document.getElementById('venueModal')?.remove();
+  const m = document.createElement('div');
+  m.id = 'venueModal';
+  m.className = 'vf-overlay';
+  m.innerHTML = `<div class="vf-box" role="dialog" aria-label="Venue information">
+    <div class="vf-head">
+      <div style="flex:1;min-width:0">
+        <div class="u-muted" style="font-size:12px">${isNew?'New venue':'Venue'}${ev?(' · for '+esc(fullEventNum(ev)||ev.job||'')+' '+esc(ev.name||'')):''}</div>
+        <input type="text" id="vf-name" class="vf-name" value="${esc(v.name)}" placeholder="Venue name" ${can?'':'readonly'}>
+      </div>
       <div class="cf-btnrow">
-        <button class="btn btn--sm" onclick="editVenue('${v.id}')"><i class="ti ti-edit"></i>Edit</button>
-        <button class="btn btn--sm btn--danger" onclick="deleteVenue('${v.id}')"><i class="ti ti-trash"></i>Delete</button>
-        <button class="btn btn--sm" onclick="document.getElementById('venueDetail').innerHTML=''" aria-label="Close"><i class="ti ti-x"></i>Close</button>
+        ${!isNew?`<button class="btn btn--sm" onclick="printVenueSheet('${v.id}')"><i class="ti ti-printer"></i>Print venue sheet</button>`:''}
+        ${ev&&can?`<button class="btn btn--sm" onclick="openVenuePicker('${ev.id}')"><i class="ti ti-switch-horizontal"></i>Change venue</button>`:''}
+        <button class="btn btn--sm" onclick="closeVenueModal()" aria-label="Close"><i class="ti ti-x"></i>Close</button>
       </div>
     </div>
-    <div class="cf-panel__body">
-      <div class="cf-facts">${fact('Address',esc(v.addr))}${fact('Contact',esc(v.contact))}${fact('Parking',esc(v.parking))}${fact('Added',esc(v.createdAt))}</div>
-      ${v.notes?`<div class="cf-notes" style="margin-top:12px">${esc(v.notes)}</div>`:''}
+    <div class="vf-body">
+      ${oldLink?`<div class="vf-note"><i class="ti ti-link"></i> This event also has an old venue link: <a href="${esc(oldLink)}" target="_blank">open it</a></div>`:''}
+      ${VENUE_FIELDS.map(s=>`<div class="vf-sec"><i class="ti ${s.icon}" aria-hidden="true"></i>${s.sec}</div><div class="vf-grid">${s.fields.map(field).join('')}</div>`).join('')}
+      ${!isNew?`<div class="vf-sec"><i class="ti ti-calendar" aria-hidden="true"></i>Events here (${evList.length})</div>
+        ${evRows||'<div class="u-muted" style="font-size:13px">No events linked to this venue yet.</div>'}
+        ${evList.length>12?`<div class="u-muted" style="font-size:12px;margin-top:4px">+ ${evList.length-12} older</div>`:''}`:''}
     </div>
-  </section>`;
-  el.scrollIntoView({behavior:'smooth',block:'nearest'});
-}
-function openAddVenueModal(){
-  document.getElementById('addVenueModal')?.remove();
-  const m = document.createElement('div');
-  m.id = 'addVenueModal';
-  m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:999;display:flex;align-items:center;justify-content:center;padding:2rem';
-  const fields = [
-    {id:'vn-name', label:'Venue name', placeholder:'Temple Beth El'},
-    {id:'vn-addr', label:'Address', placeholder:'123 Main St, Teaneck'},
-    {id:'vn-contact', label:'Contact info', placeholder:'Phone, email, manager name'},
-    {id:'vn-parking', label:'Parking info', placeholder:'Lot behind building, 200 spaces'},
-    {id:'vn-notes', label:'Notes', placeholder:'Loading dock on south side, etc.', textarea:true},
-  ];
-  m.innerHTML = `<div style="background:var(--bg);border-radius:var(--radius-lg);padding:1.75rem;width:100%;max-width:480px;box-shadow:0 8px 40px rgba(0,0,0,.2);max-height:90vh;overflow-y:auto">
-    <div style="font-size:16px;font-weight:600;color:var(--text);margin-bottom:1.25rem">Add venue</div>
-    ${fields.map(f=>`<div class="modal-row">
-      <label>${f.label}</label>
-      ${f.textarea
-        ? `<textarea id="${f.id}" placeholder="${f.placeholder}" style="min-height:70px"></textarea>`
-        : `<input type="text" id="${f.id}" placeholder="${f.placeholder}">`}
-    </div>`).join('')}
-    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:1rem">
-      <button class="btn-cancel" onclick="document.getElementById('addVenueModal').remove()">Cancel</button>
-      <button class="btn-save" onclick="saveNewVenue()">Save venue</button>
+    <div class="vf-foot">
+      ${!isNew&&can?`<button class="btn btn--danger btn--sm" onclick="deleteVenue('${v.id}')"><i class="ti ti-trash"></i>Delete venue</button>`:''}
+      <span style="flex:1"></span>
+      ${can?`<button class="btn btn--ghost" onclick="closeVenueModal()">Cancel</button><button class="btn btn--pri" onclick="saveVenueForm()"><i class="ti ti-check"></i>Save venue</button>`:`<span class="u-muted" style="font-size:12px">View only</span>`}
     </div>
   </div>`;
   document.body.appendChild(m);
+  m.addEventListener('click', e=>{ if(e.target===m) closeVenueModal(); });
 }
-
-function saveNewVenue(){
-  const name = document.getElementById('vn-name')?.value?.trim();
-  if(!name){ alert('Please enter a venue name.'); return; }
-  const v = {
-    id: Date.now()+'',
-    name,
-    addr: document.getElementById('vn-addr')?.value?.trim()||'',
-    contact: document.getElementById('vn-contact')?.value?.trim()||'',
-    parking: document.getElementById('vn-parking')?.value?.trim()||'',
-    notes: document.getElementById('vn-notes')?.value?.trim()||'',
-    createdAt: new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})
-  };
-  venues.push(v);
+function closeVenueModal(){ document.getElementById('venueModal')?.remove(); _vfState=null; window._vnAddTarget=null; }
+function _vfToggleYn(btn){
+  const k = btn.dataset.yn, on = btn.classList.contains('is-on');
+  document.querySelectorAll(`#venueModal .vf-yn[data-yn="${k}"]`).forEach(b=>{ b.classList.remove('is-on'); b.setAttribute('aria-pressed','false'); });
+  if(!on){ btn.classList.add('is-on'); btn.setAttribute('aria-pressed','true'); }
+  const val = on ? '' : btn.dataset.val;
+  document.querySelectorAll(`#venueModal [data-showif="${k}"]`).forEach(el=>{ el.style.display = val==='yes' ? '' : 'none'; });
+}
+function _vfRefreshFiles(venueId){
+  const m = document.getElementById('venueModal'); if(!m || !_vfState || _vfState.id!==venueId) return;
+  const v = venues.find(x=>x.id===venueId); if(!v) return;
+  m.querySelectorAll('[data-vf-count]').forEach(el=>{ const n=Array.isArray(v[el.dataset.vfCount])?v[el.dataset.vfCount].length:0; el.textContent = n?('✓ '+n+' file'+(n===1?'':'s')):'○ Add file'; });
+}
+function saveVenueForm(){
+  if(!_vfState) return;
+  const name = (document.getElementById('vf-name')?.value||'').trim();
+  if(!name){ alert('Enter a venue name.'); return; }
+  const dupe = venues.find(x=>_venueKey(x.name)===_venueKey(name) && x.id!==_vfState.id);
+  if(dupe){ alert('A venue named "'+dupe.name+'" already exists. Open that one instead, or use a different name.'); return; }
+  let v;
+  if(_vfState.isNew){
+    v = {id: Date.now()+'', createdAt: new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})};
+    venues.push(v);
+  } else {
+    v = venues.find(x=>x.id===_vfState.id); if(!v) return;
+  }
+  v.name = name;
+  VENUE_FIELDS.forEach(s=>s.fields.forEach(f=>{
+    if(f.files) return;
+    if(f.yn){ const on=document.querySelector(`#venueModal .vf-yn.is-on[data-yn="${f.k}"]`); v[f.k] = on ? on.dataset.val : ''; return; }
+    const el=document.getElementById('vf-'+f.k); if(el) v[f.k]=el.value.trim();
+  }));
+  v.updatedAt = Date.now();
   _saveVenue(v);
-  document.getElementById('addVenueModal')?.remove();
-  showToast('Venue saved ✓');
-  if(currentView==='venues') render();
+  // Opened from an event: link that event to this venue.
+  const evId = _vfState.evId;
+  if(evId){ const ev=events.find(x=>x.id===evId); if(ev && ev.venueId!==v.id){ ev.venueId=v.id; _saveEvent(ev); } }
+  const wasNew = _vfState.isNew;
+  if(wasNew && window._vnAddTarget){ const t=window._vnAddTarget; window._vnAddTarget=null; const i=document.getElementById(t.inputId); if(i) i.value=v.name; const l=document.getElementById(t.locId); if(l && !l.value.trim()) l.value=[v.addr,v.town].filter(Boolean).join(', '); }
+  closeVenueModal();
+  showToast(wasNew?'Venue added':'Venue saved');
+  render();
+  if(wasNew) setTimeout(()=>openVenueModal(v.id, evId), 50); // reopen so files can be added
 }
-
-function editVenue(id){
-  const v = venues.find(x=>x.id===id);
-  if(!v) return;
-  document.getElementById('addVenueModal')?.remove();
-  const m = document.createElement('div');
-  m.id = 'addVenueModal';
-  m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:999;display:flex;align-items:center;justify-content:center;padding:2rem';
-  m.innerHTML = `<div style="background:var(--bg);border-radius:var(--radius-lg);padding:1.75rem;width:100%;max-width:480px;box-shadow:0 8px 40px rgba(0,0,0,.2);max-height:90vh;overflow-y:auto">
-    <div style="font-size:16px;font-weight:600;color:var(--text);margin-bottom:1.25rem">Edit venue</div>
-    <div class="modal-row"><label>Venue name</label><input type="text" id="vn-name" value="${v.name}"></div>
-    <div class="modal-row"><label>Address</label><input type="text" id="vn-addr" value="${v.addr||''}"></div>
-    <div class="modal-row"><label>Contact info</label><input type="text" id="vn-contact" value="${v.contact||''}"></div>
-    <div class="modal-row"><label>Parking info</label><input type="text" id="vn-parking" value="${v.parking||''}"></div>
-    <div class="modal-row"><label>Notes</label><textarea id="vn-notes" style="min-height:70px">${v.notes||''}</textarea></div>
-    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:1rem">
-      <button class="btn-cancel" onclick="document.getElementById('addVenueModal').remove()">Cancel</button>
-      <button class="btn-save" onclick="updateVenue('${id}')">Save changes</button>
-    </div>
-  </div>`;
-  document.body.appendChild(m);
-}
-
-function updateVenue(id){
-  const v = venues.find(x=>x.id===id);
-  if(!v) return;
-  v.name = document.getElementById('vn-name')?.value?.trim()||v.name;
-  v.addr = document.getElementById('vn-addr')?.value?.trim()||'';
-  v.contact = document.getElementById('vn-contact')?.value?.trim()||'';
-  v.parking = document.getElementById('vn-parking')?.value?.trim()||'';
-  v.notes = document.getElementById('vn-notes')?.value?.trim()||'';
-  _saveVenue(v);
-  document.getElementById('addVenueModal')?.remove();
-  showToast('Venue updated ✓');
-  if(currentView==='venues') render();
-}
-
 async function deleteVenue(id){
-  if(!confirm('Delete this venue?')) return;
+  const v = venues.find(x=>x.id===id); if(!v) return;
+  const n = _venueEvents(v).length;
+  if(!confirm('Delete '+(v.name||'this venue')+'?'+(n?('\n\n'+n+' event'+(n===1?' is':'s are')+' linked to it. They will show "Not linked" until you pick a venue again.'):'')+'\n\nThis can’t be undone.')) return;
   venues = venues.filter(x=>x.id!==id);
-  await venuesCol.doc(id).delete();
-  document.getElementById('venueDetail').innerHTML='';
+  try{ await venuesCol.doc(id).delete(); }catch(err){ console.error(err); }
+  closeVenueModal();
   showToast('Venue deleted');
-  if(currentView==='venues') render();
+  render();
+}
+function gotoVenue(id){ openVenueModal(id); }
+// Older names still exported at startup — keep them pointing at the new form.
+function saveNewVenue(){ saveVenueForm(); }
+function updateVenue(){ saveVenueForm(); }
+
+// ---- Pick (or add) the venue for an event ----
+function openVenuePicker(evId){
+  const ev = events.find(x=>x.id===evId); if(!ev) return;
+  const role = roles[currentRole]||{};
+  const inq = _beoInquiryFor(ev)||{};
+  const esc = x => pcEsc(x||'');
+  const cur = _venueForEvent(ev);
+  closeVenueModal();
+  document.getElementById('venuePicker')?.remove();
+  const m = document.createElement('div');
+  m.id = 'venuePicker'; m.className = 'vf-overlay';
+  const list = venues.slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
+  m.innerHTML = `<div class="vf-box" style="max-width:480px" role="dialog" aria-label="Pick venue">
+    <div class="vf-head"><div style="flex:1"><div class="u-muted" style="font-size:12px">${esc(fullEventNum(ev)||ev.job||'')} ${esc(ev.name||'')}</div><div style="font-size:17px;font-weight:600">Which venue is this event at?</div></div>
+      <button class="btn btn--sm" onclick="document.getElementById('venuePicker').remove()" aria-label="Close"><i class="ti ti-x"></i></button></div>
+    <div class="vf-body">
+      ${inq.venueName||inq.venueLocation?`<div class="vf-note">Client's form says: <b>${esc(inq.venueName||'')}</b> ${esc(inq.venueLocation||'')}</div>`:''}
+      ${_evVenueLinkReal(ev)?`<div class="vf-note"><i class="ti ti-link"></i> Old venue link on this event: <a href="${esc(_evVenueLinkReal(ev))}" target="_blank">open it</a></div>`:''}
+      <input type="text" id="vp-search" placeholder="Search venues" oninput="_vpFilter(this.value)" style="width:100%;margin-bottom:8px">
+      <div id="vp-list" style="max-height:45vh;overflow-y:auto">
+        ${list.map(v=>`<button type="button" class="vp-item${cur===v?' is-on':''}" data-name="${esc(_venueKey(v.name+' '+(v.addr||'')+' '+(v.town||'')))}" ${_canEditVenues()?`onclick="_vpPick('${ev.id}','${v.id}')"`:''}>
+          <span><b>${esc(v.name)}</b><span class="u-muted"> ${esc([v.addr,v.town].filter(Boolean).join(', '))}</span></span>${cur===v?'<span>✓ Linked</span>':''}</button>`).join('')||'<div class="u-muted">No venues yet.</div>'}
+      </div>
+    </div>
+    <div class="vf-foot">${_canEditVenues()?`<button class="btn btn--pri" onclick="_vpAddNew('${ev.id}')"><i class="ti ti-plus"></i>Add a new venue</button>`:'<span class="u-muted" style="font-size:12px">View only</span>'}</div>
+  </div>`;
+  document.body.appendChild(m);
+  m.addEventListener('click', e=>{ if(e.target===m) m.remove(); });
+}
+function _vpAddNew(evId){
+  const ev = events.find(x=>x.id===evId); if(!ev) return;
+  const inq = _beoInquiryFor(ev)||{};
+  document.getElementById('venuePicker')?.remove();
+  openAddVenueModal({name: inq.venueName||'', addr: inq.venueLocation||ev.addr||''}, evId);
+}
+function _vpFilter(q){ const k=_venueKey(q); document.querySelectorAll('#vp-list .vp-item').forEach(b=>{ b.style.display = !k || b.dataset.name.indexOf(k)>=0 ? '' : 'none'; }); }
+function _vpPick(evId, venueId){
+  const ev = events.find(x=>x.id===evId); if(!ev) return;
+  ev.venueId = venueId; _saveEvent(ev);
+  document.getElementById('venuePicker')?.remove();
+  showToast('Venue linked');
+  render();
+  openVenueModal(venueId, evId);
+}
+// Event's Venue sheet button: open its venue, or pick one.
+function openEventVenue(evId){
+  const ev = events.find(x=>x.id===evId); if(!ev) return;
+  const v = _venueForEvent(ev);
+  if(v) openVenueModal(v.id, evId); else openVenuePicker(evId);
+}
+
+// ---- Venue sheet (print + packet) — only filled-in fields are shown ----
+function _venueSheetRows(v){
+  return VENUE_FIELDS.map(s=>({sec:s.sec, rows:s.fields.map(f=>{
+    if(f.showIf && v[f.showIf]!=='yes') return null;
+    let val;
+    if(f.files){ const fl=Array.isArray(v[f.k])?v[f.k]:[]; val = fl.length ? fl.map(x=>x.name||'File').join(', ') : ''; }
+    else if(f.yn) val = v[f.k] ? VENUE_YN_LABEL[v[f.k]] : '';
+    else val = String(v[f.k]||'').trim();
+    return val ? {l:f.l, val} : null;
+  }).filter(Boolean)})).filter(s=>s.rows.length);
+}
+function printVenueSheet(id){
+  const v = venues.find(x=>x.id===id); if(!v) return;
+  const esc = x => pcEsc(x||'');
+  const secs = _venueSheetRows(v);
+  const w = window.open('', '_blank');
+  if(!w){ alert('Your browser blocked the print window. Allow pop-ups for this site and try again.'); return; }
+  w.document.write(`<!DOCTYPE html><html><head><title>Venue sheet — ${esc(v.name)}</title><style>
+    body{font-family:Helvetica,Arial,sans-serif;color:#1a1a1a;margin:36px;font-size:13px}
+    h1{font-size:22px;margin:0 0 4px}.sub{color:#777;margin-bottom:18px}
+    h2{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#8b1a1a;border-bottom:1px solid #ddd;padding-bottom:4px;margin:18px 0 6px}
+    table{width:100%;border-collapse:collapse}td{padding:4px 0;vertical-align:top}td.k{width:38%;color:#666}
+    @media print{body{margin:18px}}</style></head><body>
+    <h1>${esc(v.name)}</h1><div class="sub">Premier Caterers · venue sheet · printed ${new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}</div>
+    ${secs.map(s=>`<h2>${s.sec}</h2><table>${s.rows.map(r=>`<tr><td class="k">${esc(r.l)}</td><td>${esc(r.val).replace(/\n/g,'<br>')}</td></tr>`).join('')}</table>`).join('')||'<p>No details filled in yet.</p>'}
+    <script>setTimeout(function(){window.print()},300)<\/script></body></html>`);
+  w.document.close();
+}
+// Draws the venue sheet into a jsPDF doc (used by Create event paperwork).
+function _venueDrawPdf(doc, v, newPage, subtitle){
+  const ML=40, MR=572, BOTTOM=752;
+  newPage();
+  doc.setFont('helvetica','bold'); doc.setFontSize(18); doc.setTextColor(26,26,26);
+  doc.text(String(v.name||'Venue'), ML, 50);
+  doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(120,120,120);
+  doc.text('Venue sheet'+(subtitle?(' · '+subtitle):''), ML, 66);
+  let y = 90;
+  const secs = _venueSheetRows(v);
+  if(!secs.length){ doc.setFontSize(11); doc.text('No venue details filled in yet.', ML, y); return; }
+  secs.forEach(s=>{
+    if(y+40>BOTTOM){ newPage(); y=50; }
+    doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(139,26,26);
+    doc.text(s.sec.toUpperCase(), ML, y);
+    doc.setDrawColor(214,214,214); doc.setLineWidth(0.5); doc.line(ML, y+4, MR, y+4);
+    y += 18;
+    s.rows.forEach(r=>{
+      doc.setFont('helvetica','normal'); doc.setFontSize(10);
+      const lines = doc.splitTextToSize(r.val, MR-ML-170);
+      const h = Math.max(1,lines.length)*13 + 4;
+      if(y+h>BOTTOM){ newPage(); y=50; }
+      doc.setTextColor(120,120,120); doc.text(r.l, ML, y);
+      doc.setTextColor(26,26,26); lines.forEach((ln,i)=>doc.text(ln, ML+170, y+i*13));
+      y += h;
+    });
+    y += 8;
+  });
+}
+
+// ---- Venue name box on the info sheet: pick from the venue list, or add a new one ----
+function _vnClose(){ document.getElementById('vnDropdown')?.remove(); }
+function _vnOpen(input, locId){
+  const q = _venueKey(input.value);
+  const list = venues.slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')))
+    .filter(v=>!q || _venueKey(v.name+' '+(v.addr||'')+' '+(v.town||'')).indexOf(q)>=0).slice(0,40);
+  const exact = venues.some(v=>_venueKey(v.name)===q && q);
+  let dd = document.getElementById('vnDropdown');
+  if(!dd){ dd=document.createElement('div'); dd.id='vnDropdown'; dd.className='vn-dd'; document.body.appendChild(dd); }
+  const r = input.getBoundingClientRect();
+  dd.style.left = r.left+'px'; dd.style.top = (r.bottom+2)+'px'; dd.style.width = Math.max(r.width,260)+'px';
+  const esc = x => pcEsc(x||'');
+  const can = _canEditVenues();
+  dd.innerHTML = list.map(v=>`<button type="button" onmousedown="event.preventDefault()" onclick="_vnPick('${input.id}','${locId}','${v.id}')"><b>${esc(v.name)}</b> <span class="u-muted">${esc([v.addr,v.town].filter(Boolean).join(', '))}</span></button>`).join('')
+    + (!list.length ? `<div class="u-muted" style="font-size:12px;padding:6px 9px">No saved venue matches.</div>` : '')
+    + (can && !exact ? `<button type="button" class="vn-add" onmousedown="event.preventDefault()" onclick="_vnAdd('${input.id}','${locId}')"><i class="ti ti-plus"></i> Add ${input.value.trim()?('"'+esc(input.value.trim())+'"'):'a new venue'} to venue list</button>` : '');
+}
+function _vnPick(inputId, locId, venueId){
+  const v = venues.find(x=>x.id===venueId); if(!v) return;
+  const inp = document.getElementById(inputId); if(inp) inp.value = v.name||'';
+  const loc = document.getElementById(locId);
+  const addr = [v.addr, v.town].filter(Boolean).join(', ') + (v.zip?(' '+v.zip):'');
+  if(loc && addr && (!loc.value.trim() || confirm('Replace the venue address with:\n'+addr+' ?'))) loc.value = addr;
+  _vnClose();
+}
+function _vnAdd(inputId, locId){
+  const name = (document.getElementById(inputId)?.value||'').trim();
+  const addr = (document.getElementById(locId)?.value||'').trim();
+  _vnClose();
+  window._vnAddTarget = {inputId, locId};
+  openAddVenueModal({name, addr});
 }
 
 /* ===================== ROADMAP ===================== */
