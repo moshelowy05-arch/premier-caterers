@@ -22116,8 +22116,9 @@ async function sendChangeNotifications(change, notifyDepts){
 
   // Always also send to the printer — big header + checklist + who/when initiated
   if(isGmailConnected()){
-    const subject = 'CHANGE TO JOB #'+jobNum+' — '+eventName;
-    const header = 'CHANGE TO JOB #'+jobNum;
+    const jobTag = '#'+String(jobNum).replace(/^#+/,'');  // jobNum may already start with #
+    const subject = 'CHANGE TO JOB '+jobTag+' — '+eventName;
+    const header = 'CHANGE TO JOB '+jobTag;
     const deptList = (notifyDepts||[]).length
       ? '\n\nApplies to:\n' + (notifyDepts||[]).map(d=>'\u2610 '+d).join('\n')
       : '';
