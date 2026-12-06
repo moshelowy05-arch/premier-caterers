@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Premier Caterers — Staff Text Alerts sign-up</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<style>
+  :root{ --maroon:#8B1A1A; --maroon-dk:#6f1414; --ink:#221c18; --muted:#5f5650; --cream:#f6f1e9; --line:#e3dccf; --green:#1a7a3a; --green-bg:#e9f7ee; --red:#9a1c1c; --red-bg:#fdecec; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Inter',system-ui,sans-serif;color:var(--ink);background:var(--cream);line-height:1.55;-webkit-font-smoothing:antialiased}
+  .topbar{background:var(--maroon);color:#fff;padding:22px 0}
+  .topbar .inner,.wrap{max-width:640px;margin:0 auto;padding:0 16px}
+  .brand{font-family:'Fraunces',Georgia,serif;font-weight:600;font-size:24px}
+  .brand small{display:block;font-family:'Inter';font-weight:400;font-size:12px;opacity:.9;margin-top:2px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:24px;margin:22px 0}
+  h1{font-family:'Fraunces',Georgia,serif;font-weight:600;font-size:26px;margin-bottom:6px}
+  h2{font-size:15px;font-weight:700;margin:18px 0 6px}
+  p,li{font-size:15px}
+  ul{padding-left:20px;margin:6px 0}
+  label{display:block;font-size:14px;font-weight:600;margin:16px 0 6px}
+  input[type=text],input[type=tel]{width:100%;height:48px;border:1.5px solid #c9c1b4;border-radius:10px;padding:0 12px;font:inherit;font-size:16px;background:#fff}
+  input:focus{outline:3px solid #f2c9c9;border-color:var(--maroon)}
+  .consent{display:flex;gap:12px;align-items:flex-start;margin-top:20px;padding:14px;border:1.5px solid var(--line);border-radius:10px;background:#fbf8f3}
+  .consent input{width:24px;height:24px;flex-shrink:0;margin-top:2px;accent-color:var(--maroon)}
+  .consent label{margin:0;font-weight:400;font-size:14px}
+  button{margin-top:20px;width:100%;height:54px;border:none;border-radius:12px;background:var(--maroon);color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
+  button:disabled{opacity:.6;cursor:default}
+  .msg{margin-top:16px;padding:12px 14px;border-radius:10px;font-size:15px;display:none}
+  .msg.ok{display:block;background:var(--green-bg);color:var(--green);border:1.5px solid var(--green)}
+  .msg.err{display:block;background:var(--red-bg);color:var(--red);border:1.5px solid var(--red)}
+  .fine{font-size:13px;color:var(--muted)}
+  a{color:var(--maroon)}
+  .es{color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="inner"><div class="brand">Premier Caterers<small>Kosher catering · New Jersey · 201-250-9487</small></div></div></div>
+<div class="wrap">
+  <div class="card">
+    <h1>Staff Text Alerts</h1>
+    <p>Sign up to get text messages from Premier Caterers about the events you work on.</p>
+    <p class="es">Regístrate para recibir mensajes de texto de Premier Caterers sobre los eventos en que trabajas.</p>
+
+    <h2>What you will get</h2>
+    <ul>
+      <li>Changes to events you are working on, such as guest counts, menu changes and allergy alerts.</li>
+      <li>Packing, delivery and truck reminders.</li>
+      <li>Schedule updates for your shifts.</li>
+    </ul>
+    <p class="fine">These texts are for Premier Caterers staff only. No marketing or sales messages. Message frequency varies with the event schedule, usually a few messages per week. Msg &amp; data rates may apply. Reply STOP to stop at any time, or HELP for help. Signing up is not a condition of working at Premier Caterers.</p>
+
+    <form id="f" novalidate>
+      <label for="name">Your name · Tu nombre</label>
+      <input type="text" id="name" autocomplete="name" required>
+
+      <label for="phone">Mobile number · Número de celular</label>
+      <input type="tel" id="phone" autocomplete="tel" inputmode="tel" placeholder="201-555-1234" required>
+
+      <div class="consent">
+        <input type="checkbox" id="agree">
+        <label for="agree">I agree to receive recurring text messages from <strong>Premier Caterers</strong> at the number above about events I work on (event changes, packing and schedule updates). Message frequency varies. Msg &amp; data rates may apply. Reply <strong>STOP</strong> to opt out, <strong>HELP</strong> for help. See our <a href="https://www.thepremiercaterer.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a> and <a href="https://www.thepremiercaterer.com/terms-and-conditions" target="_blank" rel="noopener">Terms</a>.</label>
+      </div>
+
+      <button type="submit" id="go">Sign me up · Inscribirme</button>
+      <div class="msg" id="msg" role="status"></div>
+    </form>
+
+    <p class="fine" style="margin-top:18px">Your mobile number is used only to send these staff texts. Mobile numbers and text consent are never shared with or sold to third parties for marketing.</p>
+  </div>
+</div>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyCeBI51t7ydOt6uOuvJ1BjQhwiX9d8jaJc",
+  authDomain: "premier-caterers-internal-app.firebaseapp.com",
+  projectId: "premier-caterers-internal-app",
+  storageBucket: "premier-caterers-internal-app.firebasestorage.app",
+  messagingSenderId: "471701398759",
+  appId: "1:471701398759:web:559a7bee3b645ce545ee42"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+// Same quiet sign-in the other public pages use, so the database rules can require someone.
+const authReady = new Promise(function(resolve){
+  var off = firebase.auth().onAuthStateChanged(function(u){
+    off();
+    if(u) return resolve(u);
+    firebase.auth().signInAnonymously().then(function(c){ resolve(c && c.user); })
+      .catch(function(e){ console.error('Anonymous sign-in failed:', e && e.code); resolve(null); });
+  }, function(e){ console.error('Auth listener failed:', e && e.code); resolve(null); });
+});
+
+const CONSENT_TEXT = document.querySelector('.consent label').innerText.trim();
+const form = document.getElementById('f');
+const msg = document.getElementById('msg');
+const btn = document.getElementById('go');
+
+function show(kind, text){ msg.className = 'msg ' + kind; msg.textContent = text; }
+function toE164(raw){
+  var d = String(raw || '').replace(/\D/g, '');
+  if(d.length === 10) return '+1' + d;
+  if(d.length === 11 && d.charAt(0) === '1') return '+' + d;
+  return null;
+}
+
+form.addEventListener('submit', function(ev){
+  ev.preventDefault();
+  var name = document.getElementById('name').value.trim();
+  var phone = toE164(document.getElementById('phone').value);
+  var agreed = document.getElementById('agree').checked;
+  if(!name){ show('err', '✕ Please type your name.'); return; }
+  if(!phone){ show('err', '✕ Please type a 10-digit US mobile number.'); return; }
+  if(!agreed){ show('err', '✕ Please check the box to agree to receive texts.'); return; }
+  btn.disabled = true;
+  authReady.then(function(){
+    return db.collection('smsOptIns').add({
+      name: name,
+      phone: phone,
+      consent: true,
+      consentText: CONSENT_TEXT,
+      source: 'sms-signup.html',
+      userAgent: navigator.userAgent,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+  }).then(function(){
+    form.reset();
+    show('ok', '✓ You are signed up for Premier Caterers Staff Text Alerts. Reply STOP to any message to stop.');
+  }).catch(function(e){
+    console.error(e);
+    show('err', '✕ Something went wrong. Please try again, or call 201-250-9487.');
+  }).then(function(){ btn.disabled = false; });
+});
+</script>
+</body>
+</html>
