@@ -17638,6 +17638,8 @@ const VENUE_FIELDS = [
 ];
 const VENUE_YN_LABEL = {yes:'✓ Yes', no:'✕ No', partly:'◐ Partly'};
 
+// Who can edit venues: everyone who can edit events, plus Josh and Barry (Dec 2026).
+function _canEditVenues(){ return !!(roles[currentRole]||{}).canEdit || ['josh','barry'].includes(currentRole); }
 function _evVenueLinkReal(e){ const l=String((e&&e.venueLink)||'').trim(); return (l && l.indexOf(VENUE_OLD_SHEET_ID)<0) ? l : ''; }
 function _venueKey(s){ return String(s||'').toLowerCase().replace(/[^a-z0-9]/g,''); }
 function _venueMatch(name, addr){
@@ -17666,7 +17668,7 @@ function renderVenues(){
   const role = roles[currentRole]||{};
   let h = `<div class="section-header">
     <div><div class="eyebrow">Kitchen &amp; ops</div><div class="section-title">Venues</div></div>
-    ${role.canEdit?`<button class="btn btn--pri" onclick="openAddVenueModal()"><i class="ti ti-plus"></i> Add venue</button>`:''}
+    ${_canEditVenues()?`<button class="btn btn--pri" onclick="openAddVenueModal()"><i class="ti ti-plus"></i> Add venue</button>`:''}
   </div>`;
   if(venues.length === 0){
     h += `<div class="cf-panel"><div class="cf-panel__body u-empty-state">
@@ -17710,8 +17712,7 @@ function openVenueDetail(id){ openVenueModal(id); }
 function editVenue(id){ openVenueModal(id); }
 function openAddVenueModal(prefill, evId){ openVenueModal(null, evId, prefill||{}); }
 function openVenueModal(id, evId, prefill){
-  const role = roles[currentRole]||{};
-  const can = !!role.canEdit;
+  const can = _canEditVenues();
   const isNew = !id;
   const v = isNew ? Object.assign({name:'', addr:''}, prefill||{}) : venues.find(x=>x.id===id);
   if(!v) return;
@@ -17852,11 +17853,11 @@ function openVenuePicker(evId){
       ${_evVenueLinkReal(ev)?`<div class="vf-note"><i class="ti ti-link"></i> Old venue link on this event: <a href="${esc(_evVenueLinkReal(ev))}" target="_blank">open it</a></div>`:''}
       <input type="text" id="vp-search" placeholder="Search venues" oninput="_vpFilter(this.value)" style="width:100%;margin-bottom:8px">
       <div id="vp-list" style="max-height:45vh;overflow-y:auto">
-        ${list.map(v=>`<button type="button" class="vp-item${cur===v?' is-on':''}" data-name="${esc(_venueKey(v.name+' '+(v.addr||'')+' '+(v.town||'')))}" ${role.canEdit?`onclick="_vpPick('${ev.id}','${v.id}')"`:''}>
+        ${list.map(v=>`<button type="button" class="vp-item${cur===v?' is-on':''}" data-name="${esc(_venueKey(v.name+' '+(v.addr||'')+' '+(v.town||'')))}" ${_canEditVenues()?`onclick="_vpPick('${ev.id}','${v.id}')"`:''}>
           <span><b>${esc(v.name)}</b><span class="u-muted"> ${esc([v.addr,v.town].filter(Boolean).join(', '))}</span></span>${cur===v?'<span>✓ Linked</span>':''}</button>`).join('')||'<div class="u-muted">No venues yet.</div>'}
       </div>
     </div>
-    <div class="vf-foot">${role.canEdit?`<button class="btn btn--pri" onclick="_vpAddNew('${ev.id}')"><i class="ti ti-plus"></i>Add a new venue</button>`:'<span class="u-muted" style="font-size:12px">View only</span>'}</div>
+    <div class="vf-foot">${_canEditVenues()?`<button class="btn btn--pri" onclick="_vpAddNew('${ev.id}')"><i class="ti ti-plus"></i>Add a new venue</button>`:'<span class="u-muted" style="font-size:12px">View only</span>'}</div>
   </div>`;
   document.body.appendChild(m);
   m.addEventListener('click', e=>{ if(e.target===m) m.remove(); });
@@ -17953,7 +17954,7 @@ function _vnOpen(input, locId){
   const r = input.getBoundingClientRect();
   dd.style.left = r.left+'px'; dd.style.top = (r.bottom+2)+'px'; dd.style.width = Math.max(r.width,260)+'px';
   const esc = x => pcEsc(x||'');
-  const can = !!(roles[currentRole]||{}).canEdit;
+  const can = _canEditVenues();
   dd.innerHTML = list.map(v=>`<button type="button" onmousedown="event.preventDefault()" onclick="_vnPick('${input.id}','${locId}','${v.id}')"><b>${esc(v.name)}</b> <span class="u-muted">${esc([v.addr,v.town].filter(Boolean).join(', '))}</span></button>`).join('')
     + (!list.length ? `<div class="u-muted" style="font-size:12px;padding:6px 9px">No saved venue matches.</div>` : '')
     + (can && !exact ? `<button type="button" class="vn-add" onmousedown="event.preventDefault()" onclick="_vnAdd('${input.id}','${locId}')"><i class="ti ti-plus"></i> Add ${input.value.trim()?('"'+esc(input.value.trim())+'"'):'a new venue'} to venue list</button>` : '');
