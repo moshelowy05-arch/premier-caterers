@@ -27,6 +27,16 @@
 .vf-ck .vf-sz{display:inline-flex;gap:4px;margin-left:4px}
 .vf-ck .vf-sz .vf-yn{padding:3px 8px;font-size:12px}
 .vf-ck input[type=text]{padding:6px 9px;min-height:0}
+.vv-box{max-width:680px}
+.vv-name{font-size:22px;font-weight:700;color:var(--text)}
+.vv-sub{font-size:13px;color:var(--text3);margin-top:2px}
+.vv-h{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--maroon);border-bottom:1px solid var(--border2);padding-bottom:4px;margin:18px 0 6px}
+.vv-t{width:100%;border-collapse:collapse;font-size:14px;line-height:1.5}
+.vv-t td{padding:5px 0;vertical-align:top;color:var(--text)}
+.vv-t td.vv-k{width:38%;color:var(--text3);padding-right:12px}
+.vv-ins{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;border-radius:var(--radius);padding:9px 12px;margin-top:14px}
+.vv-ins--ok{border:1.5px solid var(--green-border);background:var(--green-bg);color:var(--green-text)}
+.vv-ins--miss{border:2px double var(--red-border);background:var(--red-bg);color:var(--red-text)}
 .vf-ynrow{display:flex;gap:6px;flex-wrap:wrap}
 .vf-yn{font-size:12.5px;padding:6px 12px;border:1px dashed var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text2);cursor:pointer;font-family:inherit}
 .vf-yn.is-on{border:2px solid var(--maroon);background:var(--maroon-tint);color:var(--text);font-weight:600}
@@ -17870,6 +17880,7 @@ function saveVenueForm(){
   showToast(wasNew?'Venue added':'Venue saved');
   render();
   if(wasNew) setTimeout(()=>openVenueModal(v.id, evId), 50); // reopen so files can be added
+  else if(evId) setTimeout(()=>openVenueView(v.id, evId), 50); // back to the easy-to-read sheet
 }
 async function deleteVenue(id){
   const v = venues.find(x=>x.id===id); if(!v) return;
@@ -17928,13 +17939,55 @@ function _vpPick(evId, venueId){
   document.getElementById('venuePicker')?.remove();
   showToast('Venue linked');
   render();
-  openVenueModal(venueId, evId);
+  openVenueView(venueId, evId);
 }
 // Event's Venue sheet button: open its venue, or pick one.
 function openEventVenue(evId){
   const ev = events.find(x=>x.id===evId); if(!ev) return;
   const v = _venueForEvent(ev);
-  if(v) openVenueModal(v.id, evId); else openVenuePicker(evId);
+  if(v) openVenueView(v.id, evId); else openVenuePicker(evId);
+}
+// Easy-to-read venue sheet (same look as the printout), opened from the client file.
+// Edit opens the full form; Print prints it.
+function openVenueView(venueId, evId){
+  const v = venues.find(x=>x.id===venueId); if(!v) return;
+  const ev = evId ? events.find(x=>x.id===evId) : null;
+  const esc = x => pcEsc(x||'');
+  const can = _canEditVenues();
+  const secs = _venueSheetRows(v);
+  let insLine = '';
+  if(ev && v.insuranceReq==='yes'){
+    const n = Array.isArray(ev.insuranceFiles) ? ev.insuranceFiles.length : 0;
+    insLine = `<div class="vv-ins ${n?'vv-ins--ok':'vv-ins--miss'}">${n?'✓ Insurance certificate on file for this event':'✕ This venue requires insurance — none uploaded for this event yet'}
+      <button type="button" class="btn btn--sm" onclick="openMultiAttachModal('${ev.id}','insuranceFiles','Insurance')">${n?'Open':'Upload'}</button></div>`;
+  }
+  const val = r => r.files
+    ? r.files.map(f=>`<a href="${esc(f.url)}" target="_blank">${esc(f.name||'File')}</a>`).join('<br>')
+    : esc(r.val).replace(/\n/g,'<br>');
+  closeVenueModal();
+  const m = document.createElement('div');
+  m.id = 'venueModal'; m.className = 'vf-overlay';
+  m.innerHTML = `<div class="vf-box vv-box" role="dialog" aria-label="Venue sheet">
+    <div class="vf-head">
+      <div style="flex:1;min-width:0">
+        <div class="vv-name">${esc(v.name)}</div>
+        <div class="vv-sub">${esc([v.addr,v.town].filter(Boolean).join(', '))}${v.zip?(' '+esc(v.zip)):''}${ev?(' · for '+esc(fullEventNum(ev)||ev.job||'')+' '+esc(ev.name||'')):''}</div>
+      </div>
+      <div class="cf-btnrow">
+        <button class="btn btn--sm" onclick="printVenueSheet('${v.id}')"><i class="ti ti-printer"></i>Print</button>
+        ${can?`<button class="btn btn--sm btn--pri" onclick="openVenueModal('${v.id}','${evId||''}')"><i class="ti ti-edit"></i>Edit</button>`:''}
+        ${ev&&can?`<button class="btn btn--sm" onclick="openVenuePicker('${ev.id}')"><i class="ti ti-switch-horizontal"></i>Change venue</button>`:''}
+        <button class="btn btn--sm" onclick="closeVenueModal()" aria-label="Close"><i class="ti ti-x"></i>Close</button>
+      </div>
+    </div>
+    <div class="vf-body">
+      ${insLine}
+      ${secs.length ? secs.map(sc=>`<div class="vv-h">${sc.sec}</div><table class="vv-t">${sc.rows.map(r=>`<tr><td class="vv-k">${esc(r.l)}</td><td>${val(r)}</td></tr>`).join('')}</table>`).join('')
+        : `<div class="vf-note">No details filled in yet.${can?' Click <b>Edit</b> to add them.':''}</div>`}
+    </div>
+  </div>`;
+  document.body.appendChild(m);
+  m.addEventListener('click', e=>{ if(e.target===m) closeVenueModal(); });
 }
 
 // ---- Venue sheet (print + packet) — only filled-in fields are shown ----
@@ -17949,7 +18002,7 @@ function _venueSheetRows(v){
       val = items.map(t=>'✓ '+t).join('\n');
       return val ? {l:'Venue has', val} : null;
     }
-    if(f.files){ const fl=Array.isArray(v[f.k])?v[f.k]:[]; val = fl.length ? fl.map(x=>x.name||'File').join(', ') : ''; }
+    if(f.files){ const fl=Array.isArray(v[f.k])?v[f.k]:[]; return fl.length ? {l:f.l, val:fl.map(x=>x.name||'File').join(', '), files:fl} : null; }
     else if(f.yn) val = v[f.k] ? VENUE_YN_LABEL[v[f.k]] : '';
     else val = String(v[f.k]||'').trim();
     return val ? {l:f.l, val} : null;
