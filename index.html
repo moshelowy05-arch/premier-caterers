@@ -21309,6 +21309,8 @@ function _withBookingLink(to, body, htmlBody){
     if(!rcpts.length) return out;
     if(rcpts.some(a=>a.includes('print.brother.com') || /^[0-9]+@/.test(a))) return out;
     if(rcpts.every(a=>a.endsWith('@thepremiercaterer.com'))) return out;
+    // Staff change-notice emails (some staff use gmail/hotmail) — no client booking link
+    if(rcpts.every(a=>Object.values(deptContacts).some(c=>(c.email||'').toLowerCase()===a))) return out;
     if((out.htmlBody+out.body).includes('calendar.app.google')) return out;
     out.htmlBody += '<p style="margin-top:18px"><a href="'+PC_BOOKING_URL+'" target="_blank">\ud83d\udcc5 Click here to schedule a call with Kenny</a></p>';
     out.body += '\n\nSchedule a call with Kenny: '+PC_BOOKING_URL;
@@ -21977,14 +21979,14 @@ function getTwilioFrom(){ return 'whatsapp:'+(getSharedSetting('twilioFrom')||''
 const PRINTER_EMAIL = '47515733707@print.brother.com';
 
 const deptContacts = {
-  'Kenny':     { whatsapp: '+12012509487' },
-  'Shelley':   { whatsapp: '+15162985137' },
-  'Josh':      { whatsapp: '+12018002132' },
-  'Kitchen':   { whatsapp: '+17185097637' },  // Mat/Bing
-  'Parve':     { whatsapp: '+15514048903' },  // Edgar
-  'Equipment': { whatsapp: '+12019608304' },  // Louis Z
-  'Grocery':   { whatsapp: '+12016816464' },  // Adrian
-  'Barry':     { whatsapp: '+12018053672' },
+  'Kenny':     { whatsapp: '+12012509487', email: 'kenny@thepremiercaterer.com' },
+  'Shelley':   { whatsapp: '+15162985137', email: 'shelley@thepremiercaterer.com' },
+  'Josh':      { whatsapp: '+12018002132', email: 'joshg@thepremiercaterer.com' },
+  'Kitchen':   { whatsapp: '+17185097637' },  // Mat/Bing — no email yet
+  'Parve':     { whatsapp: '+15514048903' },  // Edgar — no email yet
+  'Equipment': { whatsapp: '+12019608304' },  // Louis Z — no email yet
+  'Grocery':   { whatsapp: '+12016816464', email: 'Hadryan24@hotmail.com' },  // Adrian
+  'Barry':     { whatsapp: '+12018053672', email: 'bnash.premiercaterers@gmail.com' },
 };
 
 // US carrier email-to-text gateways (text someone by emailing digits@gateway)
@@ -22136,6 +22138,17 @@ async function sendChangeNotifications(change, notifyDepts){
       '<div style="font-size:19px">On: '+dow+', '+md+' @ '+tm+'</div>' +
       '</div>';
     await sendGmailEmail(PRINTER_EMAIL, subject, printBody, htmlBody);
+
+    // Also email each selected person who has an email on file (backup for texts)
+    const emailed = [];
+    for(const dept of (notifyDepts||[])){
+      const em = deptContacts[dept] && deptContacts[dept].email;
+      if(!em) continue;
+      let eok = false;
+      try{ eok = await sendGmailEmail(em, subject, printBody, htmlBody); }catch(_){ eok = false; }
+      if(eok !== false) emailed.push(dept);
+    }
+    if(emailed.length) showToast('Emailed: '+emailed.join(', '), 4000);
   }
 
   const sent   = results.filter(r=>r.ok).map(r=>r.dept).join(', ');
