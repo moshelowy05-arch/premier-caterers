@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16181D">
+<title>Premier Caterers — Packing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<style>
+  :root{ --ink:#16181D; --muted:#5B6070; --bg:#F2F1EE; --line:#DAD8D2; --navy:#1E3A5F; --navy-bg:#E8EEF6;
+         --orange:#C2410C; --orange-bg:#FFF7ED; --amber:#F59E0B; --amber-bg:#FFF4E5; --blue:#1D4ED8; --blue-bg:#DBEAFE; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{font-family:Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+  button{font:inherit;color:inherit;cursor:pointer}
+  .top{background:var(--ink);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+  .top h1{font-size:22px;font-weight:800;line-height:1.1}
+  .top .sub{font-size:12px;color:#C9CDD6;margin-top:3px}
+  .top .sp{margin-left:auto}
+  .pill{height:44px;padding:0 14px;border-radius:22px;border:2px solid #4B5563;background:#2A2E37;color:#E5E7EB;font-weight:600;font-size:14px}
+  .pill.on{background:#fff;color:var(--ink);border-color:#fff}
+  .who{border:2px solid #4B5563;border-radius:10px;padding:5px 12px;background:transparent;color:#fff;text-align:right;min-height:44px}
+  .who b{display:block;font-size:15px}.who small{font-size:12px;color:#C9CDD6;text-decoration:underline}
+  .wrap{max-width:1180px;margin:0 auto;padding:16px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+  .card{background:#fff;border:2px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;text-align:left;width:100%}
+  .card.packing{border:3px solid var(--ink)} .card.done{background:#F4F4F2}
+  .jn{font-size:28px;font-weight:800;line-height:1}
+  .nm{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .meta{font-size:14px;color:#2D3340;line-height:1.4}
+  .bar{flex:1;height:10px;background:#E3E1DB;border-radius:5px;overflow:hidden}
+  .bar i{display:block;height:10px;background:repeating-linear-gradient(90deg,var(--navy) 0 10px,#2C5282 10px 12px)}
+  .st{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:800;border-radius:6px;padding:3px 8px;border:2px solid}
+  .st.done{color:var(--navy);background:var(--navy-bg);border-color:var(--navy)}
+  .st.packing{color:#92400E;background:#FEF3C7;border-color:#B45309}
+  .st.new{color:#374151;background:#fff;border-color:#6B7280}
+  .tag{font-size:12px;font-weight:800;border-radius:6px;padding:2px 7px;border:2px solid}
+  .tag.allergy{color:#7A2E0E;background:var(--amber-bg);border-color:var(--amber)}
+  .tag.miss{color:#7A2E0E;background:repeating-linear-gradient(45deg,#FED7AA 0 4px,#FFF7ED 4px 8px);border-color:var(--orange)}
+  .row{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:#fff;text-align:left}
+  .row.packed{background:#EEF1F5} .row.missing{background:var(--orange-bg);border:3px solid var(--orange)} .row.direct{background:#F7F7F5;cursor:default}
+  .box{width:40px;height:40px;flex-shrink:0;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800}
+  .box.todo{border:3px solid var(--muted);background:#fff}
+  .box.packed{background:var(--navy);color:#fff}
+  .box.missing{background:repeating-linear-gradient(45deg,var(--orange) 0 5px,#FED7AA 5px 10px);color:#431407}
+  .box.direct{border:2px dashed #6B7280;color:#4B5563;font-size:18px}
+  .it{flex:1;min-width:0}
+  .it b{display:block;font-size:17px;font-weight:600;line-height:1.25}
+  .row.packed .it b{text-decoration:line-through;color:var(--muted)}
+  .it small{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+  .qty{min-width:64px;text-align:right;font-size:18px;font-weight:700}
+  h2.sec{font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:var(--navy);margin:16px 2px 6px}
+  h2.part{font-size:18px;font-weight:800;margin:20px 2px 4px}
+  .list{display:flex;flex-direction:column;gap:6px}
+  .names{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+  .name{height:96px;border-radius:14px;border:2px solid #C9C6BE;background:#fff;display:flex;align-items:center;gap:14px;padding:0 16px;font-size:22px;font-weight:700}
+  .name i{width:52px;height:52px;border-radius:50%;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:20px;font-weight:800;flex-shrink:0}
+  .big{font-size:36px;font-weight:800}
+  .note{background:#fff;border:2px dashed #6B7280;border-radius:12px;padding:14px;font-size:15px;color:#374151;line-height:1.5}
+  .err{background:var(--orange-bg);border:2px solid var(--orange);color:#7A2E0E;border-radius:12px;padding:14px;font-size:15px}
+  .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+  .f{height:44px;padding:0 16px;border-radius:22px;border:2px solid #C9C6BE;background:#fff;font-weight:600;font-size:14px}
+  .f.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .sum{display:flex;align-items:baseline;gap:8px;margin:8px 2px}
+  .sum b{font-size:30px;font-weight:800}
+  .login{max-width:420px;margin:40px auto;background:#fff;border-radius:14px;border:2px solid var(--line);padding:24px;display:flex;flex-direction:column;gap:12px}
+  .login input{height:48px;border:1.5px solid #C9C6BE;border-radius:10px;padding:0 12px;font:inherit;font-size:16px}
+  .login button{height:52px;border:none;border-radius:12px;background:var(--navy);color:#fff;font-weight:700;font-size:17px}
+  .back{height:44px;padding:0 14px;border-radius:10px;border:2px solid #4B5563;background:transparent;color:#fff;font-weight:700}
+</style>
+</head>
+<body>
+<div id="app"><div class="wrap"><p class="note">Loading…</p></div></div>
+
+<script>
+// ── Setup ─────────────────────────────────────────────────────────────
+const firebaseConfig = {
+  apiKey: "AIzaSyCeBI51t7ydOt6uOuvJ1BjQhwiX9d8jaJc",
+  authDomain: "premier-caterers-internal-app.firebaseapp.com",
+  projectId: "premier-caterers-internal-app",
+  storageBucket: "premier-caterers-internal-app.firebasestorage.app",
+  messagingSenderId: "471701398759",
+  appId: "1:471701398759:web:559a7bee3b645ce545ee42"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+// Web app address of the "Premier Packing" Apps Script (reads the W/E sheet, read-only)
+const PK_URL = '__PACKING_SCRIPT_URL__';
+
+const S = {
+  user:null, packer:null, screen:'login', weekOf: thisWeekOf(), week:null, weekErr:'', events:[], packDocs:{},
+  employees:[], job:null, part:'all', filter:'all', loading:true, unsub:null
+};
+const app = document.getElementById('app');
+
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function thisWeekOf(){ const d=new Date(); d.setHours(12,0,0,0); d.setDate(d.getDate()+((7-d.getDay())%7)); return d.toISOString().slice(0,10); }
+function shiftWeek(w,n){ const d=new Date(w+'T12:00:00Z'); d.setUTCDate(d.getUTCDate()+7*n); return d.toISOString().slice(0,10); }
+function weLabel(w){ const [y,m,d]=w.split('-'); return 'W/E '+(+m)+'/'+(+d)+'/'+(y.slice(2)); }
+function jobNumOf(e){ const raw=String(e.job||e.eventNumber||'').replace(/^#/,''); const last=raw.includes('-')?raw.split('-').pop():raw; const m=last.match(/^(\d+)/); return m?parseInt(m[1],10):null; }
+function itemKey(it){ const s=(it.part+'|'+it.section+'|'+it.item).toLowerCase(); let h=5381; for(let i=0;i<s.length;i++){ h=((h<<5)+h+s.charCodeAt(i))>>>0; } return 'k'+h.toString(36); }
+function isDirect(it){ return /\bdir\b/i.test(it.vendor||''); }
+function fmtTime(ms){ return new Date(ms).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}).toLowerCase(); }
+function dayLabel(e){ if(e.eventDate){ const d=new Date(e.eventDate+'T12:00:00'); if(!isNaN(d)) return d.toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'}); } return e.day?(e.day.charAt(0).toUpperCase()+e.day.slice(1,3)):''; }
+
+// ── Sign-in (staff login once per device; the kitchen login is fine) ──
+firebase.auth().onAuthStateChanged(u=>{
+  const ok = u && u.providerData && u.providerData.some(p=>p.providerId==='password');
+  S.user = ok ? u : null;
+  if(!S.user){ S.screen='login'; render(); return; }
+  S.screen='who'; render(); loadEmployees(); loadWeek();
+});
+
+function doLogin(ev){
+  ev.preventDefault();
+  const email=document.getElementById('em').value.trim(), pw=document.getElementById('pw').value;
+  const msg=document.getElementById('lmsg'); msg.textContent='Signing in…';
+  firebase.auth().signInWithEmailAndPassword(email,pw).catch(e=>{ msg.textContent='✕ Could not sign in: '+(e.code||e.message); });
+}
+
+// ── Pick your name: on open and every time the device is unlocked ──
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible' && S.user){ S.packer=null; S.screen='who'; render(); }
+});
+function loadEmployees(){
+  db.collection('tc_employees').get().then(snap=>{
+    S.employees = snap.docs.map(d=>({id:d.id,...d.data()})).filter(e=>e.active!==false && e.name).sort((a,b)=>a.name.localeCompare(b.name));
+    if(S.screen==='who') render();
+  }).catch(e=>{ console.error(e); });
+}
+function pickName(name){ S.packer=name; S.screen = S.job ? 'job' : 'jobs'; render(); }
+
+// ── Load the week: items from the W/E sheet, names from the Hub, progress from Firestore ──
+async function loadWeek(){
+  S.loading=true; S.week=null; S.weekErr=''; render();
+  if(S.unsub){ S.unsub(); S.unsub=null; }
+  const w=S.weekOf;
+  try{
+    if(PK_URL.indexOf('__')===0) throw new Error('The packing script address is not set yet.');
+    const r = await fetch(PK_URL+'?action=week&weekOf='+encodeURIComponent(w));
+    const d = await r.json();
+    if(!d.ok) throw new Error(d.error||'Could not read the W/E sheet');
+    if(w!==S.weekOf) return;
+    S.week=d;
+  }catch(e){ S.weekErr=String(e.message||e); }
+  try{
+    const ev = await db.collection('events').where('weekOf','==',w).get();
+    S.events = ev.docs.map(x=>({id:x.id,...x.data()}));
+  }catch(e){ console.error(e); S.events=[]; }
+  S.unsub = db.collection('packing').where('weekOf','==',w).onSnapshot(snap=>{
+    S.packDocs={}; snap.forEach(doc=>{ S.packDocs[doc.id]=doc.data(); }); render();
+  }, e=>console.error(e));
+  S.loading=false; render();
+}
+function packId(num){ return S.weekOf+'_'+num; }
+function stateOf(num,it){ const d=S.packDocs[packId(num)]; return (d && d.items && d.items[itemKey(it)]) || null; }
+
+async function setItem(num,it,next){
+  const ref=db.collection('packing').doc(packId(num));
+  const val = next==='todo' ? firebase.firestore.FieldValue.delete() : { s:next, by:S.packer||'?', at:Date.now(), item:it.item };
+  try{
+    const snap = await ref.get();
+    if(!snap.exists) await ref.set({ weekOf:S.weekOf, job:num, createdAt:Date.now() });
+    const upd={}; upd['items.'+itemKey(it)]=val; upd.updatedAt=Date.now();
+    await ref.update(upd);
+  }catch(e){ alert('Could not save. Check the Wi-Fi and try again.'); console.error(e); }
+}
+function tapItem(num,idx){
+  const job=S.week.jobs.find(j=>j.num===num); const it=job.items[idx];
+  if(isDirect(it)) return;
+  const cur=(stateOf(num,it)||{}).s||'todo';
+  setItem(num,it, cur==='todo'?'packed':cur==='packed'?'missing':'todo');
+}
+
+// ── Screens ──
+function jobInfo(job){
+  const evs=S.events.filter(e=>jobNumOf(e)===job.num);
+  const e=evs[0]||{};
+  const packable=job.items.filter(it=>!isDirect(it));
+  let packed=0, missing=0;
+  packable.forEach(it=>{ const s=(stateOf(job.num,it)||{}).s; if(s==='packed')packed++; if(s==='missing')missing++; });
+  const status = packable.length && packed===packable.length ? 'done' : (packed||missing) ? 'packing' : 'new';
+  return { name:e.name||'', day:dayLabel(e), type:e.eventType||'', town:e.town||e.venueCity||'', guests:job.guests||e.guestCount||'', packed, missing, total:packable.length, status };
+}
+
+function render(){
+  if(S.screen==='login') return renderLogin();
+  if(S.screen==='who') return renderWho();
+  if(S.screen==='job') return renderJob();
+  return renderJobs();
+}
+
+function renderLogin(){
+  app.innerHTML = `<div class="top"><div><h1>Packing</h1><div class="sub">Premier Caterers · shipping</div></div></div>
+  <form class="login" onsubmit="doLogin(event)">
+    <div style="font-size:20px;font-weight:800">Set up this device</div>
+    <div style="font-size:14px;color:var(--muted)">One time only. A manager signs in with the kitchen login. After that, packers just tap their name.</div>
+    <label for="em" style="font-weight:600;font-size:14px">Email</label><input id="em" type="email" autocomplete="username" value="kitchen@thepremiercaterer.com">
+    <label for="pw" style="font-weight:600;font-size:14px">Password</label><input id="pw" type="password" autocomplete="current-password">
+    <button type="submit">Sign in</button><div id="lmsg" role="status" style="font-size:14px;color:#7A2E0E"></div>
+  </form>`;
+}
+
+function renderWho(){
+  const tiles = S.employees.map(e=>{ const ini=e.name.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
+    return `<button class="name" onclick="pickName('${esc(e.name).replace(/'/g,"\\'")}')"><i>${esc(ini)}</i>${esc(e.name)}</button>`; }).join('');
+  app.innerHTML = `<div class="top"><div><h1 style="font-size:30px">Who is packing?</h1><div class="sub" style="font-size:16px">¿Quién está empacando? · Tap your name · Toca tu nombre</div></div></div>
+  <div class="wrap"><div class="names">${tiles || '<p class="note">Loading names…</p>'}
+    <div class="name" style="border-style:dashed;font-size:15px;justify-content:center;text-align:center;color:#374151">Not on the list? Ask Josh to add you in the Time Clock.</div></div></div>`;
+}
+
+function renderJobs(){
+  const w=S.week;
+  let body='';
+  if(S.loading) body='<p class="note">Loading this week… · Cargando…</p>';
+  else if(S.weekErr) body=`<p class="err">✕ ${esc(S.weekErr)}</p>`;
+  else if(!w || !w.found) body=`<p class="note">○ No W/E sheet found for ${esc(weLabel(S.weekOf))}.</p>`;
+  else {
+    let jobs=w.jobs.map(j=>({j,info:jobInfo(j)}));
+    if(S.filter==='todo') jobs=jobs.filter(x=>x.info.status!=='done');
+    body = '<div class="grid">'+jobs.map(({j,info})=>{
+      const pct=info.total?Math.round(info.packed/info.total*100):0;
+      const st = info.status==='done'?'<span class="st done">✓ PACKED</span>':info.status==='packing'?'<span class="st packing">● PACKING</span>':'<span class="st new">○ NOT STARTED</span>';
+      const tags=(j.notes||[]).map(n=>`<span class="tag allergy">⚠ ${esc(n)}</span>`).join('')+(info.missing?`<span class="tag miss">✕ ${info.missing} missing</span>`:'');
+      return `<button class="card ${info.status}" onclick="openJob(${j.num})">
+        <div style="display:flex;align-items:center;gap:12px"><div style="min-width:0;flex:1"><div class="jn">JOB ${j.num}</div><div class="nm">${esc(info.name||'—')}</div></div>${st}</div>
+        <div class="meta"><strong>${esc(info.day)}</strong>${info.type?' · '+esc(info.type):''}<br>${esc(info.guests)} guests${info.town?' · '+esc(info.town):''}</div>
+        <div style="display:flex;align-items:center;gap:10px"><div class="bar"><i style="width:${pct}%"></i></div><span style="font-size:14px;font-weight:700">${info.packed} of ${info.total}</span></div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px">${tags}</div></button>`;
+    }).join('')+'</div>';
+  }
+  app.innerHTML = `<div class="top"><div><h1>Shipping · ${esc(weLabel(S.weekOf))}</h1><div class="sub">Tap a job · Toca un trabajo</div></div>
+    <button class="pill" onclick="S.weekOf=shiftWeek(S.weekOf,-1);loadWeek()" aria-label="Previous week">‹</button>
+    <button class="pill" onclick="S.weekOf=shiftWeek(S.weekOf,1);loadWeek()" aria-label="Next week">›</button>
+    <button class="pill ${S.filter==='todo'?'on':''}" onclick="S.filter='todo';render()">Still to pack</button>
+    <button class="pill ${S.filter==='all'?'on':''}" onclick="S.filter='all';render()">All jobs</button>
+    <button class="who sp" onclick="S.screen='who';render()"><b>${esc(S.packer||'')}</b><small>Switch person</small></button></div>
+  <div class="wrap">${body}</div>`;
+}
+
+function openJob(num){ S.job=num; S.part='all'; S.filter='all'; S.screen='job'; render(); window.scrollTo(0,0); }
+
+function renderJob(){
+  const job=S.week && S.week.jobs.find(j=>j.num===S.job);
+  if(!job){ S.screen='jobs'; return renderJobs(); }
+  const info=jobInfo(job);
+  const parts=[...new Set(job.items.map(it=>it.part))];
+  let html='', lastPart='', lastSec='';
+  job.items.forEach((it,idx)=>{
+    const st=stateOf(job.num,it); const s=isDirect(it)?'direct':((st&&st.s)||'todo');
+    if(S.part!=='all' && it.part!==S.part) return;
+    if(S.filter==='todo' && !(s==='todo'||s==='missing')) return;
+    if(it.part!==lastPart){ if(parts.length>1) html+=`<h2 class="part">${esc(it.part.toUpperCase())}</h2>`; lastPart=it.part; lastSec=''; }
+    if(it.section!==lastSec){ html+=`<h2 class="sec">${esc(it.section||'Other')}</h2>`; lastSec=it.section; }
+    const box = s==='packed'?'<span class="box packed" aria-hidden="true">✓</span>':s==='missing'?'<span class="box missing" aria-hidden="true">✕</span>':s==='direct'?'<span class="box direct" aria-hidden="true">🚚</span>':'<span class="box todo" aria-hidden="true"></span>';
+    let sub=esc(it.vendor||'');
+    if(s==='direct') sub+=' · delivers to venue · not packed here / va directo';
+    if(s==='packed') sub+=' · ✓ '+esc(st.by)+' · '+fmtTime(st.at);
+    if(s==='missing') sub+=' · ✕ MISSING / FALTA · '+esc(st.by)+' · '+fmtTime(st.at);
+    const label = s==='packed'?'packed':s==='missing'?'missing':s==='direct'?'delivered to venue':'not packed';
+    html+=`<button class="row ${s}" onclick="tapItem(${job.num},${idx})" ${s==='direct'?'disabled':''} aria-label="${esc(it.item)}, ${label}">${box}<span class="it"><b>${esc(it.item)}</b><small>${sub}</small></span><span class="qty">${esc(it.qty)}</span></button>`;
+  });
+  const partBtns = parts.length>1 ? ['all',...parts].map(p=>`<button class="f ${S.part===p?'on':''}" onclick="S.part='${p}';render()">${p==='all'?'All parts':esc(p.toUpperCase())}</button>`).join('') : '';
+  const notes=(job.notes||[]).map(n=>`<span class="tag allergy" style="font-size:15px;padding:6px 10px">⚠ ${esc(n)}</span>`).join(' ');
+  app.innerHTML = `<div class="top"><button class="back" onclick="S.screen='jobs';S.filter='all';render()">‹ Jobs</button>
+    <div><h1 style="font-size:28px">JOB ${job.num}</h1><div class="sub">${esc(info.name)} · ${esc(info.day)} · ${esc(info.guests)} guests</div></div>
+    ${notes}
+    <button class="who sp" onclick="S.screen='who';render()"><b>${esc(S.packer||'')}</b><small>Switch person</small></button></div>
+  <div class="wrap">
+    <div class="sum"><b>${info.packed}</b><span style="font-weight:600;color:var(--muted)">of ${info.total} packed</span>${info.missing?`<span class="tag miss" style="margin-left:8px">✕ ${info.missing} missing</span>`:''}</div>
+    <div class="filters">${partBtns}<button class="f ${S.filter==='all'?'on':''}" onclick="S.filter='all';render()">All items</button><button class="f ${S.filter==='todo'?'on':''}" onclick="S.filter='todo';render()">To pack + missing</button></div>
+    <p style="font-size:13px;color:var(--muted);margin:4px 2px 0">Tap once = packed ✓ · twice = missing ✕ · three times = clear</p>
+    <div class="list">${html||'<p class="note">○ Nothing to show.</p>'}</div>
+  </div>`;
+}
+</script>
+</body>
+</html>
