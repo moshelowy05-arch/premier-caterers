@@ -211,6 +211,17 @@
   .ed .note{font-size:13px;color:var(--muted)}
   .alarm{background:var(--paper);border:3px solid var(--ink);border-radius:18px;box-shadow:10px 10px 0 var(--ink);padding:26px;width:100%;max-width:520px;display:flex;flex-direction:column;gap:14px}
   .alarm .what{font:800 24px var(--head);line-height:1.25;overflow-wrap:anywhere}
+  .alarm .b-dash{border-style:dashed;border-width:3px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+  .alarm .rs-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .alarm .rs-grid .b{min-height:48px;padding:0 8px;font-size:15px}
+  .alarm .rs-fl{font:800 11px var(--head);letter-spacing:.1em;text-transform:uppercase}
+  .alarm input[type=date],.alarm input[type=time]{border:2px solid var(--ink);border-radius:10px;padding:10px 12px;font:17px Inter,sans-serif;min-height:48px;background:var(--paper);color:var(--ink);width:100%;box-sizing:border-box}
+  .alarm .rs-err{color:#a32d2d;font-size:14px;font-weight:600}
+  .alarm .rn-btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .alarm .rn-btns .b-main{grid-column:1/-1;justify-content:center}
+  .alarm .rn-btns .b{padding:0 6px}
+  .alarm .rs-btns .b-main{justify-content:center;padding:0 10px}
+  .alarm .rs-btns{display:grid;grid-template-columns:2fr 1fr;gap:8px}
   @media (max-width:760px){ .ed-wrap{align-items:flex-end;padding:0} .ed{border-radius:18px 18px 0 0;max-height:92vh;box-shadow:none} .alarm .what{font-size:20px} }
   /* ---------- Send to app ---------- */
   .ed.s2a{max-width:580px}
@@ -2168,15 +2179,72 @@ function checkAlarms(){
   $('alarm').innerHTML = '<div class="lbl" style="display:flex;align-items:center;gap:6px"><span class="hl-p" style="display:inline-flex;gap:6px;align-items:center">' + I_BELL + esc(when) + '</span></div>' +
     '<div class="what" id="alarmWhat">' + (due ? esc(due) + ' · ' : '') + esc(it.text) + '</div>' +
     '<div class="rn-btns"><button type="button" class="b-main" data-act="alarm" data-do="ok" data-id="' + esc(it.id) + '">OK, GOT IT</button>' +
-    '<button type="button" class="b" data-act="alarm" data-do="snooze" data-id="' + esc(it.id) + '">Remind me in 10 min</button>' +
+    '<button type="button" class="b" data-act="alarm" data-do="snooze" data-id="' + esc(it.id) + '">In 10 min</button>' +
+    '<button type="button" class="b b-dash" data-act="alarm" data-do="resched" data-id="' + esc(it.id) + '">' + I_CAL + 'Reschedule</button>' +
     '<button type="button" class="b" data-act="alarm" data-do="open" data-id="' + esc(it.id) + '">Open</button></div>';
   $('alarmWrap').classList.remove('hidden');
   beep();
   if(document.hidden && typeof Notification !== 'undefined' && Notification.permission === 'granted'){ try{ new Notification('Reminder', {body: (due ? due + ' · ' : '') + it.text}); }catch(e){} }
 }
 function closeAlarm(){ alarmOpen = null; $('alarmWrap').classList.add('hidden'); }
+/* ---------- reschedule from the reminder pop-up (Dec 7, 2026) ---------- */
+function rsQuick(){
+  const now = new Date(), out = [['1h', 'In 1 hour'], ['2h', 'In 2 hours']];
+  if(now.getHours() < 19 || (now.getHours() === 19 && now.getMinutes() < 30)) out.push(['tonight', 'Tonight 8 PM']); else out.push(['tom1', 'Tomorrow 1 PM']);
+  out.push(['tom9', 'Tomorrow 9 AM']);
+  return out;
+}
+function rsTs(k){
+  const d = new Date();
+  if(k === '1h') return Math.ceil((Date.now() + 3600000) / 300000) * 300000;
+  if(k === '2h') return Math.ceil((Date.now() + 7200000) / 300000) * 300000;
+  if(k === 'tonight'){ d.setHours(20, 0, 0, 0); return d.getTime(); }
+  d.setDate(d.getDate() + 1); d.setHours(k === 'tom1' ? 13 : 9, 0, 0, 0); return d.getTime();
+}
+function showResched(it){
+  const tom = new Date(); tom.setDate(tom.getDate() + 1);
+  const ins = Math.ceil((Date.now() + 3600000) / 900000) * 900000, t = new Date(ins);
+  $('alarm').innerHTML = '<div class="lbl" style="display:flex;align-items:center;gap:6px"><span class="hl-p" style="display:inline-flex;gap:6px;align-items:center">' + I_CAL + 'MOVE TO…</span></div>' +
+    '<div class="what" id="alarmWhat" style="font-size:18px">' + esc(it.text) + '</div>' +
+    '<div class="rs-grid">' + rsQuick().map(q => '<button type="button" class="b" data-act="alarm" data-do="rs:' + q[0] + '" data-id="' + esc(it.id) + '">' + esc(q[1]) + '</button>').join('') + '</div>' +
+    '<div class="rs-fl">Or pick a day and time</div>' +
+    '<div class="rs-grid"><input type="date" id="rsDate" aria-label="New date" value="' + esc(ymd(t)) + '">' +
+    '<input type="time" id="rsTime" aria-label="New time" value="' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0') + '"></div>' +
+    '<div class="rs-err" id="rsErr" role="alert"></div>' +
+    '<div class="rs-btns"><button type="button" class="b-main" data-act="alarm" data-do="rssave" data-id="' + esc(it.id) + '">SAVE NEW TIME</button>' +
+    '<button type="button" class="b" data-act="alarm" data-do="rsback" data-id="' + esc(it.id) + '">Back</button></div>';
+  ['rsDate', 'rsTime'].forEach(x => $(x).addEventListener('input', () => { $('rsErr').textContent = ''; }));
+}
+async function reschedule(it, ts){
+  const d = new Date(ts);
+  const fields = {dueAtTs: ts, time: String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'), noDate: false, notifiedAt: null,
+    dueDateLabel: d.toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'})};
+  const how = (it.remindHow || []).length ? it.remindHow : ['popup'];
+  const keys = ['dueAtTs','time','noDate','notifiedAt','dueDateLabel','remindOpt','remindAtTs','remindHow','remindEmailPending','remindPopupDoneAt'];
+  const snap = x => { const o = {}; keys.forEach(k => { o[k] = x[k] === undefined ? null : x[k]; }); return o; };
+  const before = snap(it), other = it.linkedId ? items.find(x => x.id === it.linkedId) : null, beforeOther = other ? snap(other) : null;
+  await myDayCol.doc(it.id).update(Object.assign({}, fields, {remindOpt: 'at', remindAtTs: ts, remindHow: how,
+    remindEmailPending: how.indexOf('email') >= 0, remindPopupDoneAt: null}));
+  if(other){ try{ await myDayCol.doc(other.id).update(fields); }catch(e){} }
+  const when = (ymd(d) === ymd(new Date()) ? 'today' : d.toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric'})) + ' ' + fmtTime(ts);
+  toast('Moved to ' + when + ': ' + it.text, async () => {
+    await myDayCol.doc(it.id).update(before);
+    if(other){ try{ await myDayCol.doc(other.id).update(beforeOther); }catch(e){} }
+  });
+}
 async function alarmAction(id, what){
-  const it = items.find(x => x.id === id); closeAlarm(); if(!it) return;
+  const it0 = items.find(x => x.id === id);
+  if(what === 'resched'){ if(it0) showResched(it0); return; }
+  if(what === 'rsback'){ alarmOpen = null; checkAlarms(); return; }
+  if(what === 'rssave'){
+    const dv = $('rsDate').value, tv = $('rsTime').value;
+    if(!dv || !tv){ $('rsErr').textContent = 'Pick a day and a time first.'; return; }
+    const ts = new Date(dv + 'T' + tv).getTime();
+    if(!(ts > Date.now())){ $('rsErr').textContent = 'Pick a time later than now.'; return; }
+    closeAlarm(); if(it0) await reschedule(it0, ts); return;
+  }
+  if(String(what).indexOf('rs:') === 0){ closeAlarm(); if(it0) await reschedule(it0, rsTs(what.slice(3))); return; }
+  const it = it0; closeAlarm(); if(!it) return;
   if(what === 'snooze'){ await myDayCol.doc(id).update({remindAtTs: Date.now() + 10 * 60000, remindPopupDoneAt: null, remindEmailPending: false, remindHow: ['popup']}); toast('Reminding you again in 10 minutes', null); return; }
   await myDayCol.doc(id).update({remindPopupDoneAt: Date.now()});
   if(what === 'open'){
