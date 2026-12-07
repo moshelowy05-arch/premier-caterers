@@ -89,7 +89,7 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 // Web app address of the "Premier Packing" Apps Script (reads the W/E sheet, read-only)
-const PK_URL = '__PACKING_SCRIPT_URL__';
+const PK_URL = 'https://script.google.com/macros/s/AKfycbwS-pfqqLRSZBTtuWEXKgLVc_mNUGzmObJrnpKkfnO2ZKta8qm3SNK_egUnZt-Aaqc3/exec';
 
 const S = {
   user:null, packer:null, screen:'login', weekOf: thisWeekOf(), week:null, weekErr:'', events:[], packDocs:{},
