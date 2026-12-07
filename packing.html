@@ -46,6 +46,7 @@
   .mbtn{flex-shrink:0;width:72px;border:0;border-left:1px solid var(--line);background:#FAFAF8;color:#7A2E0E;font:inherit;font-size:22px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
   .mbtn small{font-size:11px;font-weight:700;margin-top:3px}
   .row.missing .mbtn{background:repeating-linear-gradient(45deg,#FED7AA 0 5px,#FFF7ED 5px 10px)}
+  @media (max-width:520px){ .mbtn{width:54px;font-size:20px} .mbtn small{font-size:9px} .rmain{gap:10px;padding:8px 10px} .qty{min-width:40px;font-size:16px} .box{width:34px;height:34px;font-size:20px} }
   .row.packed{background:#EEF1F5} .row.missing{background:var(--orange-bg);border:3px solid var(--orange)} .row.direct{background:#F7F7F5;cursor:default}
   .box{width:40px;height:40px;flex-shrink:0;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800}
   .box.todo{border:3px solid var(--muted);background:#fff}
