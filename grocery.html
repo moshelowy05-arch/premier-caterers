@@ -1607,8 +1607,8 @@ function printLabels(){
     const info=(date?`<div class="dt">${esc(date)}</div>`:'')+`<div class="ev">${esc(name)}</div>`+(!small&&venue?`<div class="vn">${esc(venue)}</div>`:'');
     const qr=lbQr(ev,s);
     const right=small
-      ? `<div class="rt">${qr?`<div class="qr">${qr}</div>`:''}</div>`
-      : `<div class="rt">${qr?`<div class="qr">${qr}<span>SCAN</span></div>`:''}<div class="wr">PAN<div class="r"><i></i>of<i></i></div></div></div>`;
+      ? `<div class="rt">${qr?`<div class="qr">${qr}<span class="tk"><i></i>SCANNED</span></div>`:''}</div>`
+      : `<div class="rt">${qr?`<div class="qr">${qr}<span class="tk"><i></i>SCANNED</span></div>`:''}<div class="wr">PAN<div class="r"><i></i>of<i></i></div></div></div>`;
     return `<div class="lab"><div class="body"><div class="left">${top}<div class="txt">${info}</div></div>${right}</div></div>`;
   };
   let pages='';
@@ -1621,7 +1621,8 @@ function printLabels(){
 .lab{overflow:hidden;display:flex;padding:${small?'0.04in 0.14in':'0.12in 0.2in'}}
 .body{display:flex;flex:1;min-width:0;gap:${small?0.06:0.1}in}.left{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}.txt{min-width:0}
 .rt{flex-shrink:0;width:${small?0.8:1.02}in;display:flex;flex-direction:column;justify-content:center;gap:0.06in}
-.qr{text-align:center;font-size:6pt;font-weight:700;line-height:1.1}.qr svg{width:${small?0.78:0.72}in;height:${small?0.78:0.72}in;display:block;margin:0 auto}
+.qr{text-align:center;font-size:6pt;font-weight:700;line-height:1.1}.qr svg{width:${small?0.68:0.66}in;height:${small?0.68:0.66}in;display:block;margin:0 auto}
+.tk{display:flex;align-items:center;justify-content:center;gap:0.04in;margin-top:${small?0.03:0.05}in;font-size:${small?5:6.5}pt;font-weight:800;letter-spacing:.2pt}.tk i{display:block;width:${small?0.12:0.17}in;height:${small?0.12:0.17}in;border:1.5px solid #000;flex-shrink:0}
 .wr{border:2px solid #000;border-radius:4px;height:0.79in;padding:0.03in 0.04in;text-align:center;font-size:8pt;font-weight:800;line-height:1}
 .wr .r{display:flex;align-items:flex-end;justify-content:center;gap:0.04in;height:0.56in;font-size:10pt;font-weight:700}.wr .r i{width:0.29in;border-bottom:2px solid #000;height:0.42in;display:block}
 .shp{flex-shrink:0;display:block}
