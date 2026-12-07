@@ -41,7 +41,11 @@
   .tag{font-size:12px;font-weight:800;border-radius:6px;padding:2px 7px;border:2px solid}
   .tag.allergy{color:#7A2E0E;background:var(--amber-bg);border-color:var(--amber)}
   .tag.miss{color:#7A2E0E;background:repeating-linear-gradient(45deg,#FED7AA 0 4px,#FFF7ED 4px 8px);border-color:var(--orange)}
-  .row{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:#fff;text-align:left}
+  .row{display:flex;align-items:stretch;width:100%;min-height:60px;border-radius:10px;border:1px solid var(--line);background:#fff;overflow:hidden}
+  .rmain{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:8px 12px;background:none;border:0;text-align:left;font:inherit;color:inherit}
+  .mbtn{flex-shrink:0;width:72px;border:0;border-left:1px solid var(--line);background:#FAFAF8;color:#7A2E0E;font:inherit;font-size:22px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+  .mbtn small{font-size:11px;font-weight:700;margin-top:3px}
+  .row.missing .mbtn{background:repeating-linear-gradient(45deg,#FED7AA 0 5px,#FFF7ED 5px 10px)}
   .row.packed{background:#EEF1F5} .row.missing{background:var(--orange-bg);border:3px solid var(--orange)} .row.direct{background:#F7F7F5;cursor:default}
   .box{width:40px;height:40px;flex-shrink:0;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800}
   .box.todo{border:3px solid var(--muted);background:#fff}
@@ -89,6 +93,7 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 // Web app address of the "Premier Packing" Apps Script (reads the W/E sheet, read-only)
+const PK_EXTRA_NAMES = ['Kenny'];   // shown even though they are not on the time clock
 const PK_URL = 'https://script.google.com/macros/s/AKfycbwS-pfqqLRSZBTtuWEXKgLVc_mNUGzmObJrnpKkfnO2ZKta8qm3SNK_egUnZt-Aaqc3/exec';
 
 const S = {
@@ -128,7 +133,10 @@ document.addEventListener('visibilitychange',()=>{
 });
 function loadEmployees(){
   db.collection('tc_employees').get().then(snap=>{
-    S.employees = snap.docs.map(d=>({id:d.id,...d.data()})).filter(e=>e.active!==false && e.name).sort((a,b)=>a.name.localeCompare(b.name));
+    S.employees = snap.docs.map(d=>({id:d.id,...d.data()})).filter(e=>e.active!==false && e.name);
+    // Managers who are not on the time clock
+    PK_EXTRA_NAMES.forEach(n=>{ if(!S.employees.some(e=>e.name.toLowerCase()===n.toLowerCase())) S.employees.push({id:'x_'+n,name:n}); });
+    S.employees.sort((a,b)=>a.name.localeCompare(b.name));
     if(S.screen==='who') render();
   }).catch(e=>{ console.error(e); });
 }
@@ -162,20 +170,38 @@ function packId(num){ return S.weekOf+'_'+num; }
 function stateOf(num,it){ const d=S.packDocs[packId(num)]; return (d && d.items && d.items[itemKey(it)]) || null; }
 
 async function setItem(num,it,next){
-  const ref=db.collection('packing').doc(packId(num));
-  const val = next==='todo' ? firebase.firestore.FieldValue.delete() : { s:next, by:S.packer||'?', at:Date.now(), item:it.item };
+  const id=packId(num), k=itemKey(it);
+  const val = next==='todo' ? null : { s:next, by:S.packer||'?', at:Date.now(), item:it.item };
+  // 1) show it on screen right away
+  const loc = S.packDocs[id] || (S.packDocs[id]={ weekOf:S.weekOf, job:num, items:{} });
+  loc.items = loc.items || {};
+  if(val) loc.items[k]=val; else delete loc.items[k];
+  render();
+  // 2) save in one step
+  const ref=db.collection('packing').doc(id);
+  const upd={}; upd['items.'+k] = val || firebase.firestore.FieldValue.delete(); upd.updatedAt=Date.now();
   try{
-    const snap = await ref.get();
-    if(!snap.exists) await ref.set({ weekOf:S.weekOf, job:num, createdAt:Date.now() });
-    const upd={}; upd['items.'+itemKey(it)]=val; upd.updatedAt=Date.now();
     await ref.update(upd);
-  }catch(e){ alert('Could not save. Check the Wi-Fi and try again.'); console.error(e); }
+  }catch(e){
+    if(e && e.code==='not-found'){
+      try{ await ref.set({ weekOf:S.weekOf, job:num, createdAt:Date.now(), updatedAt:Date.now(), items: val?{[k]:val}:{} }); return; }catch(e2){ e=e2; }
+    }
+    console.error(e); alert('✕ Not saved - check the Wi-Fi and tap again. / No se guardó - revisa el Wi-Fi.');
+  }
 }
+// Tap the item = packed ✓. Tap again = undo (back to not packed).
 function tapItem(num,idx){
   const job=S.week.jobs.find(j=>j.num===num); const it=job.items[idx];
   if(isDirect(it)) return;
   const cur=(stateOf(num,it)||{}).s||'todo';
-  setItem(num,it, cur==='todo'?'packed':cur==='packed'?'missing':'todo');
+  setItem(num,it, cur==='todo'?'packed':'todo');
+}
+// The ✕ button on the right = missing. Tap it again = undo.
+function missItem(num,idx){
+  const job=S.week.jobs.find(j=>j.num===num); const it=job.items[idx];
+  if(isDirect(it)) return;
+  const cur=(stateOf(num,it)||{}).s||'todo';
+  setItem(num,it, cur==='missing'?'todo':'missing');
 }
 
 // ── Screens ──
@@ -264,7 +290,8 @@ function renderJob(){
     if(s==='packed') sub+=' · ✓ '+esc(st.by)+' · '+fmtTime(st.at);
     if(s==='missing') sub+=' · ✕ MISSING / FALTA · '+esc(st.by)+' · '+fmtTime(st.at);
     const label = s==='packed'?'packed':s==='missing'?'missing':s==='direct'?'delivered to venue':'not packed';
-    html+=`<button class="row ${s}" onclick="tapItem(${job.num},${idx})" ${s==='direct'?'disabled':''} aria-label="${esc(it.item)}, ${label}">${box}<span class="it"><b>${esc(it.item)}</b><small>${sub}</small></span><span class="qty">${esc(it.qty)}</span></button>`;
+    const mb = s==='direct' ? '' : `<button class="mbtn" onclick="missItem(${job.num},${idx})" aria-label="${s==='missing'?'Undo missing':'Mark missing'}: ${esc(it.item)}">✕<small>${s==='missing'?'UNDO':'MISSING'}</small></button>`;
+    html+=`<div class="row ${s}"><button class="rmain" onclick="tapItem(${job.num},${idx})" ${s==='direct'?'disabled':''} aria-label="${esc(it.item)}, ${label}">${box}<span class="it"><b>${esc(it.item)}</b><small>${sub}</small></span><span class="qty">${esc(it.qty)}</span></button>${mb}</div>`;
   });
   const partBtns = parts.length>1 ? ['all',...parts].map(p=>`<button class="f ${S.part===p?'on':''}" onclick="S.part='${p}';render()">${p==='all'?'All parts':esc(p.toUpperCase())}</button>`).join('') : '';
   const notes=(job.notes||[]).map(n=>`<span class="tag allergy" style="font-size:15px;padding:6px 10px">⚠ ${esc(n)}</span>`).join(' ');
@@ -275,7 +302,7 @@ function renderJob(){
   <div class="wrap">
     <div class="sum"><b>${info.packed}</b><span style="font-weight:600;color:var(--muted)">of ${info.total} packed</span>${info.missing?`<span class="tag miss" style="margin-left:8px">✕ ${info.missing} missing</span>`:''}</div>
     <div class="filters">${partBtns}<button class="f ${S.filter==='all'?'on':''}" onclick="S.filter='all';render()">All items</button><button class="f ${S.filter==='todo'?'on':''}" onclick="S.filter='todo';render()">To pack + missing</button></div>
-    <p style="font-size:13px;color:var(--muted);margin:4px 2px 0">Tap once = packed ✓ · twice = missing ✕ · three times = clear</p>
+    <p style="font-size:13px;color:var(--muted);margin:4px 2px 0">Tap item = packed ✓ (tap again to undo) · ✕ button = missing / falta</p>
     <div class="list">${html||'<p class="note">○ Nothing to show.</p>'}</div>
   </div>`;
 }
