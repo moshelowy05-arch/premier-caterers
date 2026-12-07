@@ -115,6 +115,30 @@
     .printsheet .ps{min-width:120px;font-size:9pt;font-weight:700}
     @page{margin:12mm}
   }
+  .scanbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:64px;margin:0 0 14px;border:0;border-radius:14px;background:var(--navy);color:#fff;font-size:22px;font-weight:800}
+  .pill.scan{background:var(--navy);border-color:#fff;color:#fff}
+  .numg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .numg button{font:inherit;font-size:30px;font-weight:800;min-height:68px;border-radius:12px;border:3px solid var(--navy);background:#fff;color:var(--navy)}
+  .numg button.off{border-style:dashed;border-color:#9CA3AF;color:#9CA3AF;background:#F4F4F2}
+  .sheet .bt.opt{display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.2}
+  .sheet .bt.opt small{font-size:13px;font-weight:600;opacity:.9}
+  .row.hit{outline:3px solid var(--navy);outline-offset:1px}
+  .row.pans{background:#F5F7FB}
+  .box.pans{border:3px solid var(--navy);background:#fff;color:var(--navy)}
+  .scanok{display:flex;align-items:flex-start;gap:10px;border:3px solid var(--navy);background:var(--navy-bg);border-radius:12px;padding:10px 12px;margin:6px 0 10px;font-size:15px;line-height:1.4}
+  .scanok b.big2{display:block;font-size:20px;font-weight:800}
+  .scanok .x{margin-left:auto;border:2px solid var(--navy);background:#fff;border-radius:8px;min-width:44px;min-height:44px;font-size:18px;font-weight:800}
+  .scanok.miss{border-style:dashed;background:#fff}
+  .wrongbox{border:5px double #000;border-radius:12px;padding:14px;font-size:17px;line-height:1.45;background:repeating-linear-gradient(45deg,#fff 0 9px,#ECECEC 9px 18px)}
+  .wrongbox .wbig{font-size:26px;font-weight:900;margin-bottom:4px}
+  .camov{position:fixed;inset:0;z-index:60;background:#111;color:#fff;display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px}
+  .camov h3{font-size:22px;font-weight:800}
+  .camvid{position:relative;width:100%;max-width:560px;aspect-ratio:3/4;max-height:62vh;background:#000;border-radius:14px;overflow:hidden}
+  .camvid video{width:100%;height:100%;object-fit:cover;display:block}
+  .camframe{position:absolute;left:50%;top:50%;width:58%;aspect-ratio:1;transform:translate(-50%,-50%);border:4px dashed #fff;border-radius:16px}
+  .cammsg{font-size:17px;text-align:center;max-width:520px;line-height:1.4}
+  .camov .bt{font:inherit;font-size:19px;font-weight:800;padding:14px 28px;border-radius:12px;border:3px solid #fff;background:transparent;color:#fff;min-width:220px}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:70;background:#fff;color:#7A2E0E;border:3px solid var(--orange);border-radius:12px;padding:12px 16px;font-size:16px;font-weight:700;max-width:92vw;box-shadow:0 6px 20px rgba(0,0,0,.25)}
   .back{height:44px;padding:0 14px;border-radius:10px;border:2px solid #4B5563;background:transparent;color:#fff;font-weight:700}
 </style>
 </head>
@@ -142,6 +166,9 @@ const S = {
   employees:[], job:null, part:'all', filter:'all', sort:'menu', loading:true, unsub:null
 };
 const app = document.getElementById('app');
+// A pan label scanned with the tablet's own Camera app opens this page with ?event=&job=&sec= in the address.
+S.pending = parseLabel(location.href);
+if(location.search) try{ history.replaceState(null,'',location.pathname); }catch(e){}
 
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function thisWeekOf(){ const d=new Date(); d.setHours(12,0,0,0); d.setDate(d.getDate()+((7-d.getDay())%7)); return d.toISOString().slice(0,10); }
@@ -170,6 +197,7 @@ function doLogin(ev){
 
 // ── Pick your name: on open and every time the device is unlocked ──
 document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='hidden') closeCam();
   if(document.visibilityState==='visible' && S.user){ S.packer=null; S.screen='who'; render(); }
 });
 function loadEmployees(){
@@ -181,10 +209,12 @@ function loadEmployees(){
     if(S.screen==='who') render();
   }).catch(e=>{ console.error(e); });
 }
-function pickName(name){ S.packer=name; S.screen = S.job ? 'job' : 'jobs'; render(); }
+function pickName(name){ S.packer=name; S.screen = S.job ? 'job' : 'jobs'; render();
+  if(S.pending){ const p=S.pending; S.pending=null; handleScan(p); } }
 
 // ── Load the week: items from the W/E sheet, names from the Hub, progress from Firestore ──
-async function loadWeek(){
+function loadWeek(){ S.weekP=loadWeek_(); return S.weekP; }
+async function loadWeek_(){
   S.loading=true; S.week=null; S.weekErr=''; render();
   if(S.unsub){ S.unsub(); S.unsub=null; }
   const w=S.weekOf;
@@ -238,13 +268,11 @@ async function setItem(num,it,next,extra){
     console.error(e); alert('✕ Not saved - check the Wi-Fi and tap again. / No se guardó - revisa el Wi-Fi.');
   }
 }
-// Tap the item = packed ✓. Tap again = undo (back to not packed).
+// Tap the item = the count screen (ALL / SOME / NONE).
 function tapItem(num,idx){
   const job=S.week.jobs.find(j=>j.num===num); const it=job.items[idx];
   if(isDirect(it)) return;
-  const cur=(stateOf(num,it)||{}).s||'todo';
-  if(cur==='short'||cur==='missing'){ openShort(num,idx); return; }
-  setItem(num,it, cur==='todo'?'packed':'todo');
+  openCount(num,idx);
 }
 // The ✕ button on the right = missing. Tap it again = undo.
 function missItem(num,idx){
@@ -291,9 +319,9 @@ function jobInfo(job){
   const evs=S.events.filter(e=>jobNumOf(e)===job.num);
   const e=evs[0]||{};
   const packable=job.items.filter(it=>!isDirect(it));
-  let packed=0, missing=0, short=0;
-  packable.forEach(it=>{ const s=(stateOf(job.num,it)||{}).s; if(s==='packed')packed++; if(s==='missing')missing++; if(s==='short')short++; });
-  const status = packable.length && packed===packable.length ? 'done' : (packed||missing||short) ? 'packing' : 'new';
+  let packed=0, missing=0, short=0, pans=0;
+  packable.forEach(it=>{ const s=(stateOf(job.num,it)||{}).s; if(s==='packed')packed++; if(s==='missing')missing++; if(s==='short')short++; if(s==='pans')pans++; });
+  const status = packable.length && packed===packable.length ? 'done' : (packed||missing||short||pans) ? 'packing' : 'new';
   return { name:e.name||'', day:dayLabel(e), type:e.eventType||'', town:e.town||e.venueCity||'', guests:job.guests||e.guestCount||'', packed, missing, short, total:packable.length, status };
 }
 
@@ -331,9 +359,10 @@ function renderJobs(){
   else if(S.weekErr) body=`<p class="err">✕ ${esc(S.weekErr)}</p>`;
   else if(!w || !w.found) body=`<p class="note">○ No W/E sheet found for ${esc(weLabel(S.weekOf))}.</p>`;
   else {
+    body='<button class="scanbtn" onclick="openCam()">📷 Scan a label · Escanear</button>';
     let jobs=w.jobs.map(j=>({j,info:jobInfo(j)}));
     if(S.filter==='todo') jobs=jobs.filter(x=>x.info.status!=='done');
-    body = '<div class="grid">'+jobs.map(({j,info})=>{
+    body += '<div class="grid">'+jobs.map(({j,info})=>{
       const pct=info.total?Math.round(info.packed/info.total*100):0;
       const st = info.status==='done'?'<span class="st done">✓ PACKED</span>':info.status==='packing'?'<span class="st packing">● PACKING</span>':'<span class="st new">○ NOT STARTED</span>';
       const tags=(j.notes||[]).map(n=>`<span class="tag allergy">⚠ ${esc(n)}</span>`).join('')+(info.missing?`<span class="tag miss">✕ ${info.missing} missing</span>`:'')+(info.short?`<span class="tag short">◐ ${info.short} short</span>`:'');
@@ -378,7 +407,7 @@ function renderIssues(){
     <button class="who sp" onclick="S.screen='who';render()"><b>${esc(S.packer||'')}</b><small>Switch person</small></button></div>
   <div class="wrap">${body}</div>`;
 }
-function openJob(num){ S.job=num; S.part='all'; S.filter='all'; S.sort='menu'; S.screen='job'; render(); window.scrollTo(0,0); }
+function openJob(num){ S.job=num; S.part='all'; S.filter='all'; S.sort='menu'; S.scan=null; S.screen='job'; render(); window.scrollTo(0,0); }
 
 function printJob(){ window.print(); }
 function printSheet(job,info){
@@ -387,8 +416,8 @@ function printSheet(job,info){
     const st=stateOf(job.num,it); const s=isDirect(it)?'direct':((st&&st.s)||'todo');
     if(it.part!==lastPart){ if(parts.length>1) h+=`<h2 style="font-size:14pt">${esc(it.part.toUpperCase())}</h2>`; lastPart=it.part; lastSec=''; }
     if(it.section!==lastSec){ h+=`<h2>${esc(it.section||'Other')}</h2>`; lastSec=it.section; }
-    const box = s==='packed'?'<span class="pb packed">✓</span>':s==='missing'?'<span class="pb">✕</span>':s==='short'?'<span class="pb">◐</span>':s==='direct'?'<span class="pb" style="border-style:dashed;font-size:9pt">→</span>':'<span class="pb"></span>';
-    const status = s==='packed'?'✓ PACKED':s==='missing'?'✕ MISSING':s==='short'?'◐ '+shortText(it,st):s==='direct'?'→ DELIVERS TO VENUE':'';
+    const box = s==='packed'?'<span class="pb packed">✓</span>':s==='missing'?'<span class="pb">✕</span>':s==='short'?'<span class="pb">◐</span>':s==='pans'?'<span class="pb">●</span>':s==='direct'?'<span class="pb" style="border-style:dashed;font-size:9pt">→</span>':'<span class="pb"></span>';
+    const status = s==='packed'?'✓ PACKED':s==='missing'?'✕ MISSING':s==='short'?'◐ '+shortText(it,st):s==='pans'?'● '+st.p+' OF '+(st.t||'?')+' PANS':s==='packed'&&st.p?'✓ ALL · '+st.p+' PAN'+(st.p===1?'':'S'):s==='direct'?'→ DELIVERS TO VENUE':'';
     h+=`<div class="pr">${box}<span class="pi">${esc(it.item)}</span><span class="pq">${esc(it.qty||'')}</span><span class="pv">${esc(it.vendor||'')}</span><span class="ps">${status}</span></div>`;
   });
   const now=new Date().toLocaleString('en-US',{weekday:'short',month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'});
@@ -407,7 +436,7 @@ function renderJob(){
   let order = job.items.map((it,idx)=>({it,idx}));
   if(flat){
     const kind=o=>{ const st=stateOf(job.num,o.it); return isDirect(o.it)?'direct':((st&&st.s)||'todo'); };
-    const rk=o=>{ const k=kind(o); return S.sort==='packed' ? (k==='packed'?0:1) : ((k==='todo'||k==='missing'||k==='short')?0:(k==='direct'?1:2)); };
+    const rk=o=>{ const k=kind(o); return S.sort==='packed' ? (k==='packed'?0:1) : ((k==='todo'||k==='missing'||k==='short'||k==='pans')?0:(k==='direct'?1:2)); };
     order.sort((a,b)=> S.sort==='item' ? String(a.it.item).localeCompare(String(b.it.item))||a.idx-b.idx
       : S.sort==='vendor' ? (a.it.vendor||'~').localeCompare(b.it.vendor||'~')||String(a.it.item).localeCompare(String(b.it.item))||a.idx-b.idx
       : rk(a)-rk(b)||a.idx-b.idx);
@@ -415,36 +444,270 @@ function renderJob(){
   order.forEach(({it,idx})=>{
     const st=stateOf(job.num,it); const s=isDirect(it)?'direct':((st&&st.s)||'todo');
     if(S.part!=='all' && it.part!==S.part) return;
-    if(S.filter==='todo' && !(s==='todo'||s==='missing'||s==='short')) return;
+    if(S.filter==='todo' && !(s==='todo'||s==='missing'||s==='short'||s==='pans')) return;
     if(!flat && it.part!==lastPart){ if(parts.length>1) html+=`<h2 class="part">${esc(it.part.toUpperCase())}</h2>`; lastPart=it.part; lastSec=''; }
-    if(!flat && it.section!==lastSec){ html+=`<h2 class="sec">${esc(it.section||'Other')}</h2>`; lastSec=it.section; }
-    const box = s==='packed'?'<span class="box packed" aria-hidden="true">✓</span>':s==='missing'?'<span class="box missing" aria-hidden="true">✕</span>':s==='short'?'<span class="box short" aria-hidden="true">◐</span>':s==='direct'?'<span class="box direct" aria-hidden="true">🚚</span>':'<span class="box todo" aria-hidden="true"></span>';
+    const hit = S.scan && S.scan.found && it.part===S.scan.part && it.section===S.scan.section;
+    if(!flat && it.section!==lastSec){ html+=`<h2 class="sec${hit?' scanned':''}" id="${secId(it.part,it.section)}">${hit?'▶ ':''}${esc(it.section||'Other')}${hit?' <span class="scn">SCANNED</span>':''}</h2>`; lastSec=it.section; }
+    const box = s==='packed'?'<span class="box packed" aria-hidden="true">✓</span>':s==='missing'?'<span class="box missing" aria-hidden="true">✕</span>':s==='short'?'<span class="box short" aria-hidden="true">◐</span>':s==='pans'?'<span class="box pans" aria-hidden="true">●</span>':s==='direct'?'<span class="box direct" aria-hidden="true">🚚</span>':'<span class="box todo" aria-hidden="true"></span>';
     let sub=esc(it.vendor||'');
     if(flat) sub+=(sub?' · ':'')+esc((parts.length>1?it.part.toUpperCase()+' · ':'')+(it.section||''));
     if(s==='direct') sub+=' · delivers to venue · not packed here / va directo';
-    if(s==='packed') sub+=' · ✓ '+esc(st.by)+' · '+fmtTime(st.at);
+    if(s==='packed') sub+=' · ✓ ALL'+(st.p?' · '+st.p+' pan'+(st.p===1?'':'s'):'')+' · '+esc(st.by)+' · '+fmtTime(st.at);
     if(s==='missing') sub+=' · ✕ MISSING / FALTA · '+esc(st.by)+' · '+fmtTime(st.at);
     if(s==='short') sub+=' · ◐ SHORT · '+esc(st.by)+' · '+fmtTime(st.at);
-    const label = s==='packed'?'packed':s==='missing'?'missing':s==='short'?'short':s==='direct'?'delivered to venue':'not packed';
+    if(s==='pans') sub+=' · ● '+st.p+' of '+(st.t||'?')+' pans · '+esc(st.by)+' · '+fmtTime(st.at);
+    const label = s==='packed'?'packed':s==='missing'?'missing':s==='short'?'short':s==='pans'?'partly packed':s==='direct'?'delivered to venue':'not packed';
     let qtyHtml=`<span class="qty">${esc(it.qty)}</span>`;
     if(s==='short'){ const sp=shortParts(it,st); qtyHtml=`<span class="qty sq"><s>${esc(it.qty)}</s><small>${sp.packed}</small>${sp.short?`<small class="sh">${sp.short}</small>`:''}</span>`; }
     const mb = s==='direct' ? '' : `<button class="mbtn" onclick="missItem(${job.num},${idx})" aria-label="${(s==='missing'||s==='short')?'Edit':'Mark missing or short'}: ${esc(it.item)}">${s==='short'?'◐':'✕'}<small>${(s==='missing'||s==='short')?'EDIT':'MISSING'}</small></button>`;
-    html+=`<div class="row ${s}"><button class="rmain" onclick="tapItem(${job.num},${idx})" ${s==='direct'?'disabled':''} aria-label="${esc(it.item)}, ${label}">${box}<span class="it"><b>${esc(it.item)}</b><small>${sub}</small></span>${qtyHtml}</button>${mb}</div>`;
+    html+=`<div class="row ${s}${hit?' hit':''}"><button class="rmain" onclick="tapItem(${job.num},${idx})" ${s==='direct'?'disabled':''} aria-label="${esc(it.item)}, ${label}">${box}<span class="it"><b>${esc(it.item)}</b><small>${sub}</small></span>${qtyHtml}</button>${mb}</div>`;
   });
   const partBtns = parts.length>1 ? ['all',...parts].map(p=>`<button class="f ${S.part===p?'on':''}" onclick="S.part='${p}';render()">${p==='all'?'All parts':esc(p.toUpperCase())}</button>`).join('') : '';
   const notes=(job.notes||[]).map(n=>`<span class="tag allergy" style="font-size:15px;padding:6px 10px">⚠ ${esc(n)}</span>`).join(' ');
   app.innerHTML = `<div class="top"><button class="back" onclick="S.screen='jobs';S.filter='all';render()">‹ Jobs</button>
     <div><h1 style="font-size:28px">JOB ${job.num}</h1><div class="sub">${esc(info.name)} · ${esc(info.day)} · ${esc(info.guests)} guests</div></div>
     ${notes}
-    <button class="who sp" onclick="S.screen='who';render()"><b>${esc(S.packer||'')}</b><small>Switch person</small></button></div>
-  <div class="wrap">
+    <button class="pill scan sp" onclick="openCam()">📷 Scan</button>
+    <button class="who" onclick="S.screen='who';render()"><b>${esc(S.packer||'')}</b><small>Switch person</small></button></div>
+  <div class="wrap">${scanBanner()}
     <div class="sum"><b>${info.packed}</b><span style="font-weight:600;color:var(--muted)">of ${info.total} packed</span>${info.missing?`<span class="tag miss" style="margin-left:8px">✕ ${info.missing} missing</span>`:''}${info.short?`<span class="tag short" style="margin-left:8px">◐ ${info.short} short</span>`:''}</div>
     <div class="filters">${partBtns}<button class="f ${S.filter==='all'?'on':''}" onclick="S.filter='all';render()">All items</button><button class="f ${S.filter==='todo'?'on':''}" onclick="S.filter='todo';render()">To pack / missing / short</button><button class="f" onclick="printJob()">🖨 Print / Imprimir</button>
       <select class="f ${flat?'on':''}" aria-label="Sort the list / Ordenar" onchange="S.sort=this.value;render()">${SORTS.map(o=>`<option value="${o[0]}" ${S.sort===o[0]?'selected':''}>Sort: ${o[1]}</option>`).join('')}</select></div>
     ${flat?'<p style="font-size:13px;color:var(--muted);margin:2px 2px 0">↕ Sorted – next time you open this job it is back in menu order.</p>':''}
-    <p style="font-size:13px;color:var(--muted);margin:4px 2px 0">Tap item = packed ✓ (tap again to undo) · ✕ / ◐ button = missing, short, or edit / falta</p>
+    <p style="font-size:13px;color:var(--muted);margin:4px 2px 0">Tap an item = say what you have: ALL, SOME or NONE / diga qué tiene · ✕ / ◐ button = a typed shortage like 30 of 52 / falta cantidad</p>
     <div class="list">${html||'<p class="note">○ Nothing to show.</p>'}</div>
   </div>${printSheet(job,info)}`;
+}
+
+// ── Count screen: tap an item, then say what you have in plain words ──
+// ALL in 1 pan = done in one tap. ALL in more pans = pick the number. SOME = pick how many you have, then how many in total.
+// The total is remembered for the item, so the next packer only says how many are packed now.
+function cntItem(){ const C=S.cnt; if(!C) return null; const job=S.week&&S.week.jobs.find(j=>j.num===C.num); return job?{job,it:job.items[C.idx]}:null; }
+function openCount(num,idx){
+  closeCount(); const job=S.week.jobs.find(j=>j.num===num); const it=job.items[idx];
+  const cur=stateOf(num,it)||{};
+  S.cnt={ num, idx, step:(cur.s==='pans' && cur.t>0)?'have':'first', have:null, free:false };
+  cntDraw();
+}
+function closeCount(){ const o=document.getElementById('cntov'); if(o) o.remove(); S.cnt=null; }
+function cntStep(step){ S.cnt.step=step; cntDraw(); }
+function numPad(fn,minV,maxV){
+  let h=''; for(let n=1;n<=12;n++){ const off=(minV&&n<minV)||(maxV&&n>maxV); h+=`<button class="${off?'off':''}" ${off?'disabled':''} onclick="${fn}(${n})">${n}</button>`; }
+  return `<div class="numg">${h}</div>`;
+}
+function cntDraw(){
+  const x=cntItem(); if(!x) return; const C=S.cnt, it=x.it, cur=stateOf(C.num,it)||{};
+  let t=cur.t>0 && !C.free ? cur.t : 0;
+  const nowLine = cur.s==='packed' ? `Now / Ahora: ✓ ALL${cur.p?' · '+cur.p+' pan'+(cur.p===1?'':'s'):''} · ${esc(cur.by||'')}`
+    : cur.s==='pans' ? `Now / Ahora: ● ${cur.p} of ${cur.t||'?'} pans · ${esc(cur.by||'')}`
+    : cur.s==='short' ? `Now / Ahora: ◐ ${esc(shortText(it,cur).replace('SHORT: ',''))}` : cur.s==='missing' ? 'Now / Ahora: ✕ NONE / FALTA' : '';
+  let body='', title=esc(it.item), sub='Needed / Necesita: <b>'+esc(it.qty||'?')+'</b>';
+  if(C.step==='first'){
+    body=`<p class="sub2" style="font-weight:700;color:var(--ink)">What do you have? / ¿Qué tiene?</p>
+      <button class="bt go opt" onclick="cntDone(1,1)"><span>ALL · in 1 pan · DONE</span><small>TODO · en 1 bandeja · LISTO</small></button>
+      <button class="bt go opt" onclick="cntStep('allnum')"><span>ALL · in more than 1 pan</span><small>TODO · en más de 1 bandeja</small></button>
+      <button class="bt go opt" onclick="cntStep('have')"><span>SOME · not all here yet</span><small>ALGO · falta parte</small></button>
+      <button class="bt none opt" onclick="cntNone()"><span>NONE · not here</span><small>NADA · no está</small></button>`;
+  } else if(C.step==='allnum'){
+    sub='ALL / TODO'; body=`<p class="sub2" style="font-weight:700;color:var(--ink)">How many pans in total? / ¿Cuántas bandejas en total?</p>${numPad('cntAll')}<button class="bt" onclick="cntStep('first')">‹ Back / Atrás</button>`;
+  } else if(C.step==='have'){
+    sub=t?`${t} pans in total / ${t} bandejas en total`:'SOME / ALGO';
+    body=`<p class="sub2" style="font-weight:700;color:var(--ink)">How many pans are packed now? / ¿Cuántas bandejas tiene ahora?</p>${numPad('cntHave',0,t||0)}
+      ${t?'<button class="bt" onclick="S.cnt.free=true;cntDraw()">Wrong total? Change it / Cambiar total</button>':''}<button class="bt" onclick="cntStep(\'first\')">‹ Back / Atrás</button>`;
+  } else if(C.step==='total'){
+    sub=`SOME · ${C.have} pan${C.have===1?'':'s'} / ALGO`;
+    body=`<p class="sub2" style="font-weight:700;color:var(--ink)">${C.have} of how many pans in total? / ${C.have} de cuántas en total?</p>${numPad('cntTotal',C.have,0)}<button class="bt" onclick="cntStep('have')">‹ Back / Atrás</button>`;
+  }
+  closeCountOv();
+  const ov=document.createElement('div'); ov.className='ov'; ov.id='cntov';
+  ov.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-label="Count" style="max-height:94vh;overflow:auto"><h3>${title}</h3><p class="sub2">${sub}</p>${nowLine?`<p class="sub2" style="font-weight:700;color:var(--navy)">${nowLine}</p>`:''}${body}
+    ${cur.s&&cur.s!=='todo'&&C.step==='first'?`<button class="bt" onclick="cntClear()">○ Clear / Borrar</button>`:''}<button class="bt" onclick="closeCount()">Cancel / Cancelar</button></div>`;
+  ov.addEventListener('click',e=>{ if(e.target===ov) closeCount(); });
+  document.body.appendChild(ov);
+}
+function closeCountOv(){ const o=document.getElementById('cntov'); if(o) o.remove(); }
+function cntDone(p,t){ const x=cntItem(); if(!x) return; const C=S.cnt; closeCount(); setItem(C.num,x.it,'packed',{p:p,t:t}); }
+function cntAll(n){ cntDone(n,n); }
+function cntHave(n){
+  const x=cntItem(); if(!x) return; const C=S.cnt, cur=stateOf(C.num,x.it)||{};
+  const t=(cur.t>0 && !C.free)?cur.t:0;
+  if(t){ if(n>=t) cntDone(t,t); else { closeCount(); setItem(C.num,x.it,'pans',{p:n,t:t}); } return; }
+  C.have=n; C.step='total'; cntDraw();
+}
+function cntTotal(T){ const x=cntItem(); if(!x) return; const C=S.cnt, n=C.have; closeCount(); if(T<=n) setItem(C.num,x.it,'packed',{p:n,t:n}); else setItem(C.num,x.it,'pans',{p:n,t:T}); }
+function cntNone(){ const x=cntItem(); if(!x) return; const C=S.cnt, cur=stateOf(C.num,x.it)||{}; closeCount(); setItem(C.num,x.it,'missing',cur.t>0?{t:cur.t}:undefined); }
+function cntClear(){ const x=cntItem(); if(!x) return; const C=S.cnt; closeCount(); setItem(C.num,x.it,'todo'); }
+
+// ── Scan a pan label ──
+// Label link: packing.html?event=<Hub event id>&job=<6 or 6a>&sec=<section>[&item=<item, later>]
+function parseLabel(text){
+  try{
+    const u=new URL(String(text||'').trim());
+    if(!/packing\.html$/i.test(u.pathname)) return null;
+    const p=u.searchParams; const m=String(p.get('job')||'').match(/^\s*(\d+)\s*([a-z]*)/i);
+    if(!m) return null;
+    return { event:p.get('event')||'', num:parseInt(m[1],10), letter:(m[2]||'').toLowerCase(), label:m[1]+(m[2]||'').toLowerCase(), sec:p.get('sec')||'', item:p.get('item')||'' };
+  }catch(e){ return null; }
+}
+function normS(s){ return String(s||'').toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]+/g,''); }
+function secId(part,sec){ return 'sec-'+normS(part)+'-'+normS(sec); }
+// Find the label's section on this job's list (names on the label come from the menu, so match loosely)
+function findSection(job,lab){
+  const partWant = lab.letter ? '#'+lab.num+lab.letter : '';
+  let pool = job.items.slice();
+  if(partWant && pool.some(it=>it.part===partWant)) pool = pool.filter(it=>it.part===partWant);
+  const want=normS(lab.sec); const firstWord=normS(String(lab.sec).trim().split(/\s+/)[0]);
+  const tests=[ it=>normS(it.section)===want,
+    it=>{ const s=normS(it.section); return want && s && (s.indexOf(want)>-1 || want.indexOf(s)>-1); },
+    it=>{ const s=normS(String(it.section).trim().split(/\s+/)[0]); return firstWord.length>2 && s===firstWord; } ];
+  let hit=null; for(const t of tests){ hit=pool.find(t); if(hit) break; }
+  if(!hit) return { found:false, lab };
+  let itemIdx=-1;
+  if(lab.item){ const wi=normS(lab.item); itemIdx=job.items.findIndex(it=>it.part===hit.part && it.section===hit.section && normS(it.item)===wi); }
+  return { found:true, lab, part:hit.part, section:hit.section, itemIdx };
+}
+async function handleScan(lab){
+  closeCam(); closeWrong();
+  if(!lab){ toast('✕ That is not a Premier pan label. / No es una etiqueta de Premier.'); return; }
+  let w=S.weekOf;   // which week is this label for? (the Hub event knows)
+  if(lab.event && lab.event!=='manual'){
+    try{ const d=await db.collection('events').doc(lab.event).get(); if(d.exists && d.data().weekOf) w=d.data().weekOf; }catch(e){ console.warn(e); }
+  }
+  if(S.screen==='job' && S.job!=null && (w!==S.weekOf || lab.num!==S.job)){ showWrong(lab,w); return; }
+  goToLabel(lab,w);
+}
+async function goToLabel(lab,w){
+  closeWrong();
+  if(w!==S.weekOf){ S.weekOf=w; loadWeek(); }
+  if(S.weekP) await S.weekP;
+  const job=S.week && S.week.found && S.week.jobs.find(j=>j.num===lab.num);
+  if(!job){ S.screen='jobs'; render(); toast('✕ Job '+lab.label+' is not on the '+weLabel(S.weekOf)+' sheet.'); return; }
+  openJob(lab.num);
+  S.scan=findSection(job,lab); render();
+  // Put the section's name at the top of the screen, just under the black bar. Do it again once the page has settled.
+  const go=()=>{
+    const el = S.scan && S.scan.found && document.getElementById(secId(S.scan.part,S.scan.section));
+    if(!el){ window.scrollTo(0,0); return; }
+    let t=el; const prev=el.previousElementSibling;
+    if(prev && prev.classList.contains('part')) t=prev;   // include the "#6A" heading when it sits right above
+    const bar=document.querySelector('.top'); const off=(bar?bar.offsetHeight:0)+8;
+    window.scrollTo({top:Math.max(0,t.getBoundingClientRect().top+window.pageYOffset-off),behavior:'auto'});
+  };
+  requestAnimationFrame(go); setTimeout(go,150); setTimeout(go,600);
+}
+function scanBanner(){
+  const sc=S.scan; if(!sc) return '';
+  const x='<button class="x" onclick="S.scan=null;render()" aria-label="Close">✕</button>';
+  if(!sc.found) return `<div class="scanok miss"><span><b class="big2">● Job ${esc(sc.lab.label)} · "${esc(sc.lab.sec)}"</b>That section is not on this job's list. Find it below. Nothing was checked off. / No se encontró la sección.</span>${x}</div>`;
+  return `<div class="scanok"><span><b class="big2">✓ Right job: ${esc(sc.lab.label)} · ${esc(sc.section||sc.lab.sec)}</b>Nothing was checked off by the scan. Tap the item you are holding. / Toque el artículo que tiene.</span>${x}</div>`;
+}
+function showWrong(lab,w){
+  closeWrong(); S.wrongLab={lab,w};
+  if(navigator.vibrate) navigator.vibrate([250,120,250]);
+  const ov=document.createElement('div'); ov.className='ov'; ov.id='wrongov';
+  ov.innerHTML=`<div class="sheet" role="alertdialog" aria-modal="true" aria-label="Wrong job">
+    <div class="wrongbox"><div class="wbig">✕ WRONG JOB</div><div style="font-weight:800;margin-bottom:6px">TRABAJO EQUIVOCADO</div>
+      That label is <b>Job ${esc(lab.label)}</b>${lab.sec?' · '+esc(lab.sec):''}${w!==S.weekOf?' ('+esc(weLabel(w))+')':''}.<br>
+      You have <b>Job ${S.job}</b> open.<br><b>Nothing was checked off. / No se marcó nada.</b></div>
+    <button class="bt go" onclick="closeWrong()">Stay on Job ${S.job} / Quedarse</button>
+    <button class="bt" onclick="const x=S.wrongLab;goToLabel(x.lab,x.w)">Switch to Job ${esc(lab.label)} / Cambiar</button></div>`;
+  document.body.appendChild(ov);
+}
+function closeWrong(){ const o=document.getElementById('wrongov'); if(o) o.remove(); }
+function toast(msg){
+  const old=document.getElementById('pktoast'); if(old) old.remove();
+  const t=document.createElement('div'); t.className='toast'; t.id='pktoast'; t.setAttribute('role','status'); t.textContent=msg;
+  document.body.appendChild(t); setTimeout(()=>{ if(t.parentNode) t.remove(); },6000);
+}
+// Camera: uses the browser's own QR reader when it has one (Chrome), otherwise a small free reader (jsQR, iPad Safari)
+let CAM=null; const CAM_NEED=5;   // reads in a row (about a second) before a scan counts
+function loadJsQR(){
+  if(window.jsQR) return Promise.resolve();
+  return new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js'; s.onload=res; s.onerror=()=>rej(new Error('jsqr')); document.head.appendChild(s); });
+}
+function openCam(){
+  closeCam();
+  const ov=document.createElement('div'); ov.className='camov'; ov.id='camov';
+  ov.innerHTML=`<h3>Scan a label · Escanear</h3><div class="camvid"><video id="camv" playsinline muted autoplay></video><div class="camframe"></div></div>
+    <p id="cammsg" class="cammsg">Point at the square code on the label · Apunte al código</p>
+    <p id="camdbg" class="cammsg" style="font-size:12px;color:#9CA3AF">scan v4</p>
+    <label class="bt" style="display:block;text-align:center;cursor:pointer">📷 Take a photo instead / Tomar foto<input type="file" accept="image/*" capture="environment" style="display:none" onchange="photoScan(this)"></label>
+    <button class="bt" onclick="closeCam()">✕ Cancel / Cancelar</button>`;
+  document.body.appendChild(ov);
+  startCam();
+}
+async function startCam(){
+  const msg=document.getElementById('cammsg');
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ msg.textContent='✕ This browser can\'t use the camera here. Scan the label with the tablet\'s Camera app instead.'; return; }
+  let stream;
+  try{ stream=await navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1080} }, audio:false }); }
+  catch(e){ msg.textContent='✕ Camera is blocked. Allow the camera for this page in the browser settings, then tap Scan again. / Permita la cámara.'; return; }
+  const v=document.getElementById('camv');
+  if(!v){ stream.getTracks().forEach(t=>t.stop()); return; }
+  CAM={ stream, timer:null, n:0 };
+  v.srcObject=stream; try{ await v.play(); }catch(e){}
+  let det=null;
+  if('BarcodeDetector' in window){ try{ const f=await BarcodeDetector.getSupportedFormats(); if(f.indexOf('qr_code')>-1) det=new BarcodeDetector({formats:['qr_code']}); }catch(e){} }
+  if(!det){ try{ await loadJsQR(); }catch(e){ msg.textContent='✕ The scanner did not load. Check the Wi-Fi, or use the tablet\'s Camera app.'; return; } }
+  const cv=document.createElement('canvas'); const cx=cv.getContext('2d',{willReadFrequently:true});
+  const tick=async()=>{
+    if(!CAM) return;
+    let txt=null;
+    try{
+      if(v.readyState>=2 && v.videoWidth){
+        if(det){ try{ const r=await det.detect(v); if(r && r.length) txt=r[0].rawValue; }catch(e){ det=null; try{ await loadJsQR(); }catch(e2){} } }
+        else if(window.jsQR){
+          // Read at high detail (shrinking the picture made codes on a screen unreadable). Every other try reads just the middle, at full detail.
+          const vw=v.videoWidth, vh=v.videoHeight; let sx=0, sy=0, sw=vw, sh=vh;
+          if(CAM.n++%2){ const side=Math.round(Math.min(vw,vh)*0.7); sx=Math.round((vw-side)/2); sy=Math.round((vh-side)/2); sw=side; sh=side; }
+          const sc=Math.min(1,1280/Math.max(sw,sh));
+          cv.width=Math.round(sw*sc); cv.height=Math.round(sh*sc);
+          cx.drawImage(v,sx,sy,sw,sh,0,0,cv.width,cv.height);
+          const r=window.jsQR(cx.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height,{inversionAttempts:'attemptBoth'});
+          if(r && r.data) txt=r.data;
+        }
+      }
+    }catch(e){ console.warn(e); CAM.err=String(e&&e.message||e); }
+    if(!CAM) return;
+    CAM.tries=(CAM.tries||0)+1;
+    if(CAM.tries%5===0){ const d=document.getElementById('camdbg'); if(d) d.textContent='scan v4 · '+(det?'built-in reader':'jsQR '+(window.jsQR?'ok':'NOT loaded'))+' · camera '+v.videoWidth+'x'+v.videoHeight+' · tries '+CAM.tries+(CAM.err?' · error: '+CAM.err:''); }
+    // Hold steady: the same code must be read several times in a row before it counts, so sweeping past other labels does nothing.
+    const now=Date.now(), m=document.getElementById('cammsg');
+    if(txt){
+      if(txt===CAM.last){ CAM.cnt++; } else { CAM.last=txt; CAM.cnt=1; }
+      CAM.lastAt=now;
+      const lab=parseLabel(txt);
+      if(CAM.cnt>=CAM_NEED){ if(navigator.vibrate) navigator.vibrate(80); handleScan(lab); return; }
+      if(m) m.textContent=(lab?('Reading Job '+lab.label+(lab.sec?' · '+lab.sec:'')+' … hold still / mantenga firme'):'Reading… hold still')+' '+'●'.repeat(CAM.cnt)+'○'.repeat(CAM_NEED-CAM.cnt);
+    } else if(CAM.last && now-CAM.lastAt>500){ CAM.last=null; CAM.cnt=0; if(m) m.textContent='Hold steady, 6–12 inches away · Mantenga firme'; }
+    CAM.timer=setTimeout(tick,120);
+  };
+  msg.textContent=(det?'Looking… ':'Looking… ')+'Hold steady, 6–12 inches away · Mantenga firme';
+  tick();
+}
+// Backup: take a normal photo of the label (the iPhone's photo camera focuses much better than live video)
+async function photoScan(inp){
+  const f=inp.files&&inp.files[0]; if(!f) return;
+  const msg=document.getElementById('cammsg'); if(msg) msg.textContent='Reading the photo…';
+  try{
+    await loadJsQR();
+    const bmp = window.createImageBitmap ? await createImageBitmap(f) : await new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=rej; im.src=URL.createObjectURL(f); });
+    const W=bmp.width||bmp.naturalWidth, H=bmp.height||bmp.naturalHeight;
+    let txt=null;
+    for(const max of [2000,1200,800]){
+      const sc=Math.min(1,max/Math.max(W,H)); const cv=document.createElement('canvas'); cv.width=Math.round(W*sc); cv.height=Math.round(H*sc);
+      const cx=cv.getContext('2d',{willReadFrequently:true}); cx.drawImage(bmp,0,0,cv.width,cv.height);
+      const r=window.jsQR(cx.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height,{inversionAttempts:'attemptBoth'});
+      if(r&&r.data){ txt=r.data; break; }
+    }
+    if(txt){ handleScan(parseLabel(txt)); return; }
+    if(msg) msg.textContent='✕ No code found in that photo. Get closer so the square code fills the picture, then try again. / No se encontró el código.';
+  }catch(e){ if(msg) msg.textContent='✕ Could not read the photo: '+(e&&e.message||e); }
+  inp.value='';
+}
+function closeCam(){
+  if(CAM){ clearTimeout(CAM.timer); CAM.stream.getTracks().forEach(t=>t.stop()); CAM=null; }
+  const o=document.getElementById('camov'); if(o) o.remove();
 }
 </script>
 </body>
