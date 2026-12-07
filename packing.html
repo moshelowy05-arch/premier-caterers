@@ -139,7 +139,7 @@ const PK_URL = 'https://script.google.com/macros/s/AKfycbwS-pfqqLRSZBTtuWEXKgLVc
 
 const S = {
   user:null, packer:null, screen:'login', weekOf: thisWeekOf(), week:null, weekErr:'', events:[], packDocs:{},
-  employees:[], job:null, part:'all', filter:'all', loading:true, unsub:null
+  employees:[], job:null, part:'all', filter:'all', sort:'menu', loading:true, unsub:null
 };
 const app = document.getElementById('app');
 
@@ -378,7 +378,7 @@ function renderIssues(){
     <button class="who sp" onclick="S.screen='who';render()"><b>${esc(S.packer||'')}</b><small>Switch person</small></button></div>
   <div class="wrap">${body}</div>`;
 }
-function openJob(num){ S.job=num; S.part='all'; S.filter='all'; S.screen='job'; render(); window.scrollTo(0,0); }
+function openJob(num){ S.job=num; S.part='all'; S.filter='all'; S.sort='menu'; S.screen='job'; render(); window.scrollTo(0,0); }
 
 function printJob(){ window.print(); }
 function printSheet(job,info){
@@ -395,20 +395,32 @@ function printSheet(job,info){
   return `<div class="printsheet"><h1>JOB ${job.num} · ${esc(info.name)}</h1>
     <div class="ps-sub">${esc(info.day)} · ${esc(info.guests)} guests · ${esc(weLabel(S.weekOf))} · ${info.packed} of ${info.total} packed${info.missing?' · '+info.missing+' missing':''}${info.short?' · '+info.short+' short':''} · printed ${esc(now)}</div>${h}</div>`;
 }
+const SORTS=[['menu','Menu order'],['item','Item A–Z'],['vendor','Vendor'],['packed','Packed first ✓'],['todo','Not packed first ○']];
 function renderJob(){
   const job=S.week && S.week.jobs.find(j=>j.num===S.job);
   if(!job){ S.screen='jobs'; return renderJobs(); }
   const info=jobInfo(job);
   const parts=[...new Set(job.items.map(it=>it.part))];
   let html='', lastPart='', lastSec='';
-  job.items.forEach((it,idx)=>{
+  // Sort: menu order is the default. Other sorts last only while this job is open (openJob resets to menu).
+  const flat = S.sort!=='menu';
+  let order = job.items.map((it,idx)=>({it,idx}));
+  if(flat){
+    const kind=o=>{ const st=stateOf(job.num,o.it); return isDirect(o.it)?'direct':((st&&st.s)||'todo'); };
+    const rk=o=>{ const k=kind(o); return S.sort==='packed' ? (k==='packed'?0:1) : ((k==='todo'||k==='missing'||k==='short')?0:(k==='direct'?1:2)); };
+    order.sort((a,b)=> S.sort==='item' ? String(a.it.item).localeCompare(String(b.it.item))||a.idx-b.idx
+      : S.sort==='vendor' ? (a.it.vendor||'~').localeCompare(b.it.vendor||'~')||String(a.it.item).localeCompare(String(b.it.item))||a.idx-b.idx
+      : rk(a)-rk(b)||a.idx-b.idx);
+  }
+  order.forEach(({it,idx})=>{
     const st=stateOf(job.num,it); const s=isDirect(it)?'direct':((st&&st.s)||'todo');
     if(S.part!=='all' && it.part!==S.part) return;
     if(S.filter==='todo' && !(s==='todo'||s==='missing'||s==='short')) return;
-    if(it.part!==lastPart){ if(parts.length>1) html+=`<h2 class="part">${esc(it.part.toUpperCase())}</h2>`; lastPart=it.part; lastSec=''; }
-    if(it.section!==lastSec){ html+=`<h2 class="sec">${esc(it.section||'Other')}</h2>`; lastSec=it.section; }
+    if(!flat && it.part!==lastPart){ if(parts.length>1) html+=`<h2 class="part">${esc(it.part.toUpperCase())}</h2>`; lastPart=it.part; lastSec=''; }
+    if(!flat && it.section!==lastSec){ html+=`<h2 class="sec">${esc(it.section||'Other')}</h2>`; lastSec=it.section; }
     const box = s==='packed'?'<span class="box packed" aria-hidden="true">✓</span>':s==='missing'?'<span class="box missing" aria-hidden="true">✕</span>':s==='short'?'<span class="box short" aria-hidden="true">◐</span>':s==='direct'?'<span class="box direct" aria-hidden="true">🚚</span>':'<span class="box todo" aria-hidden="true"></span>';
     let sub=esc(it.vendor||'');
+    if(flat) sub+=(sub?' · ':'')+esc((parts.length>1?it.part.toUpperCase()+' · ':'')+(it.section||''));
     if(s==='direct') sub+=' · delivers to venue · not packed here / va directo';
     if(s==='packed') sub+=' · ✓ '+esc(st.by)+' · '+fmtTime(st.at);
     if(s==='missing') sub+=' · ✕ MISSING / FALTA · '+esc(st.by)+' · '+fmtTime(st.at);
@@ -427,7 +439,9 @@ function renderJob(){
     <button class="who sp" onclick="S.screen='who';render()"><b>${esc(S.packer||'')}</b><small>Switch person</small></button></div>
   <div class="wrap">
     <div class="sum"><b>${info.packed}</b><span style="font-weight:600;color:var(--muted)">of ${info.total} packed</span>${info.missing?`<span class="tag miss" style="margin-left:8px">✕ ${info.missing} missing</span>`:''}${info.short?`<span class="tag short" style="margin-left:8px">◐ ${info.short} short</span>`:''}</div>
-    <div class="filters">${partBtns}<button class="f ${S.filter==='all'?'on':''}" onclick="S.filter='all';render()">All items</button><button class="f ${S.filter==='todo'?'on':''}" onclick="S.filter='todo';render()">To pack / missing / short</button><button class="f" onclick="printJob()">🖨 Print / Imprimir</button></div>
+    <div class="filters">${partBtns}<button class="f ${S.filter==='all'?'on':''}" onclick="S.filter='all';render()">All items</button><button class="f ${S.filter==='todo'?'on':''}" onclick="S.filter='todo';render()">To pack / missing / short</button><button class="f" onclick="printJob()">🖨 Print / Imprimir</button>
+      <select class="f ${flat?'on':''}" aria-label="Sort the list / Ordenar" onchange="S.sort=this.value;render()">${SORTS.map(o=>`<option value="${o[0]}" ${S.sort===o[0]?'selected':''}>Sort: ${o[1]}</option>`).join('')}</select></div>
+    ${flat?'<p style="font-size:13px;color:var(--muted);margin:2px 2px 0">↕ Sorted – next time you open this job it is back in menu order.</p>':''}
     <p style="font-size:13px;color:var(--muted);margin:4px 2px 0">Tap item = packed ✓ (tap again to undo) · ✕ / ◐ button = missing, short, or edit / falta</p>
     <div class="list">${html||'<p class="note">○ Nothing to show.</p>'}</div>
   </div>${printSheet(job,info)}`;
