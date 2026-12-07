@@ -88,6 +88,7 @@
   .daybar .dpick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
   .daybar .back{border-style:dashed}
   .ruled-list .row.done .what{text-decoration:line-through;color:var(--muted)}
+  .ruled-list .row .ring-sp{width:22px;flex:none}
   .done-tag{font:800 11px var(--head);letter-spacing:.06em;border:1.5px solid var(--ink);border-radius:6px;padding:2px 6px;flex:none}
 
   /* sticky note */
@@ -1644,7 +1645,8 @@ function todoRow(it, editable){
 }
 const todoRowEd = it => todoRow(it, true);
 function schedRow(s, editable){
-  return '<div class="row' + (s.done ? ' done' : '') + '"><span class="tm">' + (s.timed ? shortTime(s.ts) : s.isEvent ? 'Event' : 'All day') + '</span><span class="what">' + esc(s.what) + (s.sub ? '<span class="sub">' + esc(s.sub) + '</span>' : '') + '</span>' +
+  const box = s.item ? '<input type="checkbox" class="ring" data-act="toggle" data-id="' + esc(s.item.id) + '"' + (s.done ? ' checked' : '') + ' aria-label="Done: ' + esc(s.what) + '">' : '<span class="ring-sp" aria-hidden="true"></span>';
+  return '<div class="row' + (s.done ? ' done' : '') + '">' + box + '<span class="tm">' + (s.timed ? shortTime(s.ts) : s.isEvent ? 'Event' : 'All day') + '</span><span class="what">' + esc(s.what) + (s.sub ? '<span class="sub">' + esc(s.sub) + '</span>' : '') + '</span>' +
     (s.item ? srcLink(s.item) : '') + (s.done ? '<span class="done-tag">✓ DONE</span>' : s.item ? bellTag(s.item) : '') + (editable === true && s.item ? penBtn(s.item.id) : '') + '</div>';
 }
 const schedRowEd = s => schedRow(s, true);
