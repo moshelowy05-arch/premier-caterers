@@ -69,7 +69,9 @@ service cloud.firestore {
         // the weekly events list: client names, emails, phones, addresses (locked Nov 23, 2026)
         'events',
         // invoices and follow-up reminders: no public page needs them (locked Nov 23, 2026)
-        'invoices', 'followupReminders'
+        'invoices', 'followupReminders',
+        // packing app progress: kitchen login only (added Dec 2026)
+        'packing'
       ];
     }
 
