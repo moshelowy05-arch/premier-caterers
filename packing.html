@@ -45,6 +45,25 @@
   .rmain{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:8px 12px;background:none;border:0;text-align:left;font:inherit;color:inherit}
   .mbtn{flex-shrink:0;width:72px;border:0;border-left:1px solid var(--line);background:#FAFAF8;color:#7A2E0E;font:inherit;font-size:22px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
   .mbtn small{font-size:11px;font-weight:700;margin-top:3px}
+  .box.short{background:repeating-radial-gradient(circle at 50% 50%,#FDE68A 0 3px,#fff 3px 7px);border:3px solid #B45309;color:#78350F}
+  .row.short{background:#FFFBEB;border:3px solid #B45309}
+  .row.short .mbtn{background:repeating-linear-gradient(45deg,#FDE68A 0 5px,#FFFBEB 5px 10px)}
+  .tag.short{color:#78350F;background:repeating-radial-gradient(circle at 50% 50%,#FDE68A 0 2px,#FFFBEB 2px 6px);border-color:#B45309}
+  .ov{position:fixed;inset:0;background:rgba(17,24,39,.55);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+  .sheet{background:#fff;width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:18px 18px 24px;display:flex;flex-direction:column;gap:12px}
+  .sheet h3{margin:0;font-size:22px;font-weight:800;line-height:1.2}
+  .sheet .sub2{font-size:15px;color:#374151;margin:-6px 0 0}
+  .sheet input{font:inherit;font-size:26px;font-weight:700;padding:12px 14px;border:3px solid var(--ink);border-radius:12px;width:100%;box-sizing:border-box}
+  .sheet .bt{font:inherit;font-size:19px;font-weight:800;padding:16px;border-radius:12px;border:3px solid var(--ink);background:#fff;color:var(--ink)}
+  .sheet .bt.go{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .sheet .bt.none{border-color:var(--orange);color:#7A2E0E;background:var(--orange-bg)}
+  .iss{background:#fff;border:2px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+  .iss .h{display:flex;align-items:center;gap:10px;flex-wrap:wrap} .iss .h b{font-size:18px}
+  .iss .li{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--line)}
+  .iss .li .bx{width:30px;height:30px;flex-shrink:0;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:800}
+  .iss .li .bx.missing{background:repeating-linear-gradient(45deg,var(--orange) 0 5px,#FED7AA 5px 10px);color:#431407}
+  .iss .li .bx.short{background:repeating-radial-gradient(circle at 50% 50%,#FDE68A 0 3px,#fff 3px 7px);border:2px solid #B45309;color:#78350F}
+  .iss .li b{font-size:17px} .iss .li small{display:block;font-size:13px;color:var(--muted)}
   .row.missing .mbtn{background:repeating-linear-gradient(45deg,#FED7AA 0 5px,#FFF7ED 5px 10px)}
   @media (max-width:520px){ .mbtn{width:54px;font-size:20px} .mbtn small{font-size:9px} .rmain{gap:10px;padding:8px 10px} .qty{min-width:40px;font-size:16px} .box{width:34px;height:34px;font-size:20px} }
   .row.packed{background:#EEF1F5} .row.missing{background:var(--orange-bg);border:3px solid var(--orange)} .row.direct{background:#F7F7F5;cursor:default}
@@ -170,9 +189,16 @@ async function loadWeek(){
 function packId(num){ return S.weekOf+'_'+num; }
 function stateOf(num,it){ const d=S.packDocs[packId(num)]; return (d && d.items && d.items[itemKey(it)]) || null; }
 
-async function setItem(num,it,next){
+function numOf(q){ const m=String(q||'').trim().match(/^(\d+(?:\.\d+)?)\s*(x|ea|each|pcs?|pieces?)?\s*$/i); return m?parseFloat(m[1]):null; }
+function shortText(it,st){
+  const need=numOf(it.qty), got=numOf(st.n);
+  let t = 'SHORT: packed '+esc(st.n||'?')+' of '+esc(it.qty||'?');
+  if(need!=null && got!=null && need>got) t += ' · need '+(Math.round((need-got)*100)/100)+' more';
+  return t;
+}
+async function setItem(num,it,next,extra){
   const id=packId(num), k=itemKey(it);
-  const val = next==='todo' ? null : { s:next, by:S.packer||'?', at:Date.now(), item:it.item };
+  const val = next==='todo' ? null : Object.assign({ s:next, by:S.packer||'?', at:Date.now(), item:it.item }, extra||{});
   // 1) show it on screen right away
   const loc = S.packDocs[id] || (S.packDocs[id]={ weekOf:S.weekOf, job:num, items:{} });
   loc.items = loc.items || {};
@@ -202,24 +228,52 @@ function missItem(num,idx){
   const job=S.week.jobs.find(j=>j.num===num); const it=job.items[idx];
   if(isDirect(it)) return;
   const cur=(stateOf(num,it)||{}).s||'todo';
-  setItem(num,it, cur==='missing'?'todo':'missing');
+  if(cur==='missing'||cur==='short'){ setItem(num,it,'todo'); return; }
+  openShort(num,idx);
 }
+// Pop-up: how many did you pack?
+function openShort(num,idx){
+  const job=S.week.jobs.find(j=>j.num===num); const it=job.items[idx];
+  closeShort();
+  const numeric = numOf(it.qty)!=null;
+  const ov=document.createElement('div'); ov.className='ov'; ov.id='shortov';
+  ov.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-label="Missing or short">
+    <h3>${esc(it.item)}</h3>
+    <p class="sub2">Needed / Necesita: <b>${esc(it.qty||'?')}</b><br>How many did you pack? / ¿Cuántos empacó?</p>
+    <input id="shortin" ${numeric?'type="text" inputmode="numeric" pattern="[0-9.]*"':'type="text"'} autocomplete="off" placeholder="${numeric?'e.g. 30':'e.g. 1 qt'}">
+    <button class="bt go" onclick="saveShort(${num},${idx})">◐ Save SHORT / Guardar</button>
+    <button class="bt none" onclick="saveMissing(${num},${idx})">✕ None - totally MISSING / Nada - FALTA</button>
+    <button class="bt" onclick="closeShort()">Cancel / Cancelar</button></div>`;
+  ov.addEventListener('click',e=>{ if(e.target===ov) closeShort(); });
+  document.body.appendChild(ov);
+  setTimeout(()=>{ const i=document.getElementById('shortin'); if(i) i.focus(); },50);
+}
+function closeShort(){ const o=document.getElementById('shortov'); if(o) o.remove(); }
+function saveShort(num,idx){
+  const job=S.week.jobs.find(j=>j.num===num); const it=job.items[idx];
+  const v=(document.getElementById('shortin').value||'').trim();
+  if(!v){ document.getElementById('shortin').style.borderColor='#B45309'; document.getElementById('shortin').placeholder='Type how many / Escriba cuántos'; return; }
+  const z=numOf(v); closeShort();
+  if(z===0) setItem(num,it,'missing'); else setItem(num,it,'short',{n:v});
+}
+function saveMissing(num,idx){ const job=S.week.jobs.find(j=>j.num===num); const it=job.items[idx]; closeShort(); setItem(num,it,'missing'); }
 
 // ── Screens ──
 function jobInfo(job){
   const evs=S.events.filter(e=>jobNumOf(e)===job.num);
   const e=evs[0]||{};
   const packable=job.items.filter(it=>!isDirect(it));
-  let packed=0, missing=0;
-  packable.forEach(it=>{ const s=(stateOf(job.num,it)||{}).s; if(s==='packed')packed++; if(s==='missing')missing++; });
-  const status = packable.length && packed===packable.length ? 'done' : (packed||missing) ? 'packing' : 'new';
-  return { name:e.name||'', day:dayLabel(e), type:e.eventType||'', town:e.town||e.venueCity||'', guests:job.guests||e.guestCount||'', packed, missing, total:packable.length, status };
+  let packed=0, missing=0, short=0;
+  packable.forEach(it=>{ const s=(stateOf(job.num,it)||{}).s; if(s==='packed')packed++; if(s==='missing')missing++; if(s==='short')short++; });
+  const status = packable.length && packed===packable.length ? 'done' : (packed||missing||short) ? 'packing' : 'new';
+  return { name:e.name||'', day:dayLabel(e), type:e.eventType||'', town:e.town||e.venueCity||'', guests:job.guests||e.guestCount||'', packed, missing, short, total:packable.length, status };
 }
 
 function render(){
   if(S.screen==='login') return renderLogin();
   if(S.screen==='who') return renderWho();
   if(S.screen==='job') return renderJob();
+  if(S.screen==='issues') return renderIssues();
   return renderJobs();
 }
 
@@ -254,7 +308,7 @@ function renderJobs(){
     body = '<div class="grid">'+jobs.map(({j,info})=>{
       const pct=info.total?Math.round(info.packed/info.total*100):0;
       const st = info.status==='done'?'<span class="st done">✓ PACKED</span>':info.status==='packing'?'<span class="st packing">● PACKING</span>':'<span class="st new">○ NOT STARTED</span>';
-      const tags=(j.notes||[]).map(n=>`<span class="tag allergy">⚠ ${esc(n)}</span>`).join('')+(info.missing?`<span class="tag miss">✕ ${info.missing} missing</span>`:'');
+      const tags=(j.notes||[]).map(n=>`<span class="tag allergy">⚠ ${esc(n)}</span>`).join('')+(info.missing?`<span class="tag miss">✕ ${info.missing} missing</span>`:'')+(info.short?`<span class="tag short">◐ ${info.short} short</span>`:'');
       return `<button class="card ${info.status}" onclick="openJob(${j.num})">
         <div style="display:flex;align-items:center;gap:12px"><div style="min-width:0;flex:1"><div class="jn">JOB ${j.num}</div><div class="nm">${esc(info.name||'—')}</div></div>${st}</div>
         <div class="meta"><strong>${esc(info.day)}</strong>${info.type?' · '+esc(info.type):''}<br>${esc(info.guests)} guests${info.town?' · '+esc(info.town):''}</div>
@@ -267,10 +321,35 @@ function renderJobs(){
     <button class="pill" onclick="S.weekOf=shiftWeek(S.weekOf,1);loadWeek()" aria-label="Next week">›</button>
     <button class="pill ${S.filter==='todo'?'on':''}" onclick="S.filter='todo';render()">Still to pack</button>
     <button class="pill ${S.filter==='all'?'on':''}" onclick="S.filter='all';render()">All jobs</button>
+    <button class="pill" onclick="S.screen='issues';render();window.scrollTo(0,0)">${issueBtn()}</button>
     <button class="who sp" onclick="S.screen='who';render()"><b>${esc(S.packer||'')}</b><small>Switch person</small></button></div>
   <div class="wrap">${body}</div>`;
 }
 
+function issueList(){
+  const out=[]; if(!S.week||!S.week.found) return out;
+  S.week.jobs.forEach(j=>{
+    const info=jobInfo(j); const items=[];
+    j.items.forEach(it=>{ const st=stateOf(j.num,it); if(st&&(st.s==='missing'||st.s==='short')) items.push({it,st}); });
+    if(items.length) out.push({j,info,items});
+  });
+  return out;
+}
+function issueBtn(){ const n=issueList().reduce((a,x)=>a+x.items.length,0); return (n?'⚠ ':'')+'Missing / short'+(n?' ('+n+')':''); }
+function renderIssues(){
+  const list=issueList(); const total=list.reduce((a,x)=>a+x.items.length,0);
+  const body = !S.week||!S.week.found ? `<p class="note">○ No W/E sheet found for ${esc(weLabel(S.weekOf))}.</p>`
+    : !total ? '<p class="note">✓ Nothing missing or short this week. · Nada falta esta semana.</p>'
+    : list.map(({j,info,items})=>`<div class="iss"><div class="h"><b>JOB ${j.num}</b><span style="font-weight:700">${esc(info.name||'')}</span><span style="color:var(--muted);font-size:14px">${esc(info.day)}</span>
+        <button class="pill" style="margin-left:auto" onclick="openJob(${j.num})">Open job ›</button></div>`
+      + items.map(({it,st})=>`<div class="li"><span class="bx ${st.s}" aria-hidden="true">${st.s==='short'?'◐':'✕'}</span><span><b>${esc(it.item)}</b>
+          <small>${st.s==='short'?'◐ '+shortText(it,st):'✕ MISSING / FALTA · needed '+esc(it.qty||'?')}${it.vendor?' · '+esc(it.vendor):''} · ${esc(it.part.toUpperCase())} ${esc(it.section||'')}</small>
+          <small>${esc(st.by)} · ${fmtTime(st.at)}</small></span></div>`).join('')+'</div>').join('');
+  app.innerHTML=`<div class="top"><button class="back" onclick="S.screen='jobs';render()">‹ Jobs</button>
+    <div><h1 style="font-size:26px">Missing / short · ${esc(weLabel(S.weekOf))}</h1><div class="sub">${total} item${total===1?'':'s'} · Falta o incompleto</div></div>
+    <button class="who sp" onclick="S.screen='who';render()"><b>${esc(S.packer||'')}</b><small>Switch person</small></button></div>
+  <div class="wrap">${body}</div>`;
+}
 function openJob(num){ S.job=num; S.part='all'; S.filter='all'; S.screen='job'; render(); window.scrollTo(0,0); }
 
 function renderJob(){
@@ -282,16 +361,17 @@ function renderJob(){
   job.items.forEach((it,idx)=>{
     const st=stateOf(job.num,it); const s=isDirect(it)?'direct':((st&&st.s)||'todo');
     if(S.part!=='all' && it.part!==S.part) return;
-    if(S.filter==='todo' && !(s==='todo'||s==='missing')) return;
+    if(S.filter==='todo' && !(s==='todo'||s==='missing'||s==='short')) return;
     if(it.part!==lastPart){ if(parts.length>1) html+=`<h2 class="part">${esc(it.part.toUpperCase())}</h2>`; lastPart=it.part; lastSec=''; }
     if(it.section!==lastSec){ html+=`<h2 class="sec">${esc(it.section||'Other')}</h2>`; lastSec=it.section; }
-    const box = s==='packed'?'<span class="box packed" aria-hidden="true">✓</span>':s==='missing'?'<span class="box missing" aria-hidden="true">✕</span>':s==='direct'?'<span class="box direct" aria-hidden="true">🚚</span>':'<span class="box todo" aria-hidden="true"></span>';
+    const box = s==='packed'?'<span class="box packed" aria-hidden="true">✓</span>':s==='missing'?'<span class="box missing" aria-hidden="true">✕</span>':s==='short'?'<span class="box short" aria-hidden="true">◐</span>':s==='direct'?'<span class="box direct" aria-hidden="true">🚚</span>':'<span class="box todo" aria-hidden="true"></span>';
     let sub=esc(it.vendor||'');
     if(s==='direct') sub+=' · delivers to venue · not packed here / va directo';
     if(s==='packed') sub+=' · ✓ '+esc(st.by)+' · '+fmtTime(st.at);
     if(s==='missing') sub+=' · ✕ MISSING / FALTA · '+esc(st.by)+' · '+fmtTime(st.at);
-    const label = s==='packed'?'packed':s==='missing'?'missing':s==='direct'?'delivered to venue':'not packed';
-    const mb = s==='direct' ? '' : `<button class="mbtn" onclick="missItem(${job.num},${idx})" aria-label="${s==='missing'?'Undo missing':'Mark missing'}: ${esc(it.item)}">✕<small>${s==='missing'?'UNDO':'MISSING'}</small></button>`;
+    if(s==='short') sub+=' · ◐ '+shortText(it,st)+' · '+esc(st.by)+' · '+fmtTime(st.at);
+    const label = s==='packed'?'packed':s==='missing'?'missing':s==='short'?'short':s==='direct'?'delivered to venue':'not packed';
+    const mb = s==='direct' ? '' : `<button class="mbtn" onclick="missItem(${job.num},${idx})" aria-label="${(s==='missing'||s==='short')?'Undo':'Mark missing or short'}: ${esc(it.item)}">${s==='short'?'◐':'✕'}<small>${(s==='missing'||s==='short')?'UNDO':'MISSING'}</small></button>`;
     html+=`<div class="row ${s}"><button class="rmain" onclick="tapItem(${job.num},${idx})" ${s==='direct'?'disabled':''} aria-label="${esc(it.item)}, ${label}">${box}<span class="it"><b>${esc(it.item)}</b><small>${sub}</small></span><span class="qty">${esc(it.qty)}</span></button>${mb}</div>`;
   });
   const partBtns = parts.length>1 ? ['all',...parts].map(p=>`<button class="f ${S.part===p?'on':''}" onclick="S.part='${p}';render()">${p==='all'?'All parts':esc(p.toUpperCase())}</button>`).join('') : '';
@@ -301,9 +381,9 @@ function renderJob(){
     ${notes}
     <button class="who sp" onclick="S.screen='who';render()"><b>${esc(S.packer||'')}</b><small>Switch person</small></button></div>
   <div class="wrap">
-    <div class="sum"><b>${info.packed}</b><span style="font-weight:600;color:var(--muted)">of ${info.total} packed</span>${info.missing?`<span class="tag miss" style="margin-left:8px">✕ ${info.missing} missing</span>`:''}</div>
-    <div class="filters">${partBtns}<button class="f ${S.filter==='all'?'on':''}" onclick="S.filter='all';render()">All items</button><button class="f ${S.filter==='todo'?'on':''}" onclick="S.filter='todo';render()">To pack + missing</button></div>
-    <p style="font-size:13px;color:var(--muted);margin:4px 2px 0">Tap item = packed ✓ (tap again to undo) · ✕ button = missing / falta</p>
+    <div class="sum"><b>${info.packed}</b><span style="font-weight:600;color:var(--muted)">of ${info.total} packed</span>${info.missing?`<span class="tag miss" style="margin-left:8px">✕ ${info.missing} missing</span>`:''}${info.short?`<span class="tag short" style="margin-left:8px">◐ ${info.short} short</span>`:''}</div>
+    <div class="filters">${partBtns}<button class="f ${S.filter==='all'?'on':''}" onclick="S.filter='all';render()">All items</button><button class="f ${S.filter==='todo'?'on':''}" onclick="S.filter='todo';render()">To pack / missing / short</button></div>
+    <p style="font-size:13px;color:var(--muted);margin:4px 2px 0">Tap item = packed ✓ (tap again to undo) · ✕ button = missing or short / falta</p>
     <div class="list">${html||'<p class="note">○ Nothing to show.</p>'}</div>
   </div>`;
 }
