@@ -89,6 +89,7 @@
   .daybar .back{border-style:dashed}
   .ruled-list .row.done .what{text-decoration:line-through;color:var(--muted)}
   .ruled-list .row .ring-sp{width:22px;flex:none}
+  .moved-tag{font:800 11px var(--head);letter-spacing:.06em;border:1.5px dashed var(--ink);border-radius:6px;padding:2px 6px;flex:none;white-space:nowrap}
   .done-tag{font:800 11px var(--head);letter-spacing:.06em;border:1.5px solid var(--ink);border-radius:6px;padding:2px 6px;flex:none}
 
   /* sticky note */
@@ -1647,7 +1648,8 @@ const todoRowEd = it => todoRow(it, true);
 function schedRow(s, editable){
   const box = s.item ? '<input type="checkbox" class="ring" data-act="toggle" data-id="' + esc(s.item.id) + '"' + (s.done ? ' checked' : '') + ' aria-label="Done: ' + esc(s.what) + '">' : '<span class="ring-sp" aria-hidden="true"></span>';
   return '<div class="row' + (s.done ? ' done' : '') + '">' + box + '<span class="tm">' + (s.timed ? shortTime(s.ts) : s.isEvent ? 'Event' : 'All day') + '</span><span class="what">' + esc(s.what) + (s.sub ? '<span class="sub">' + esc(s.sub) + '</span>' : '') + '</span>' +
-    (s.item ? srcLink(s.item) : '') + (s.done ? '<span class="done-tag">✓ DONE</span>' : s.item ? bellTag(s.item) : '') + (editable === true && s.item ? penBtn(s.item.id) : '') + '</div>';
+    (s.item ? srcLink(s.item) : '') + (!s.done && s.item && s.item.movedFromTs ? '<span class="moved-tag" title="Not checked off, so it moved here">↻ FROM ' + esc(new Date(s.item.movedFromTs).toLocaleDateString('en-US', {weekday:'short', month:'numeric', day:'numeric'}).toUpperCase()) + '</span>' : '') +
+    (s.done ? '<span class="done-tag">✓ DONE</span>' : s.item ? bellTag(s.item) : '') + (editable === true && s.item ? penBtn(s.item.id) : '') + '</div>';
 }
 const schedRowEd = s => schedRow(s, true);
 
@@ -2405,6 +2407,31 @@ function toast(msg, undo){
 $('toastUndo').onclick = async () => { $('toast').classList.add('hidden'); if(lastUndo){ try{ await lastUndo(); }catch(e){ fail(e); } } lastUndo = null; };
 function fail(err){ console.error(err); toast('That didn’t save — check your connection and try again.', null); }
 
+/* ---------- unfinished schedule items move to the next morning (Dec 7, 2026) ----------
+ * A schedule item that wasn't checked off by the end of its day moves to today: timed items to 9:00 AM,
+ * all-day items stay all-day. It keeps the original day in movedFromTs (shown as "↻ FROM MON, 12/7").
+ * Only items dated Dec 7, 2026 or later — older ones stay where they are (there was no checkbox before). */
+const CARRY_SINCE = new Date(2026, 11, 7).getTime();
+let carrying = false;
+async function carryOverSchedule(){
+  if(carrying) return;
+  const sod = startOfDay(new Date());
+  const late = items.filter(it => it.type === 'schedule' && it.status !== 'done' && it.dueAtTs && it.dueAtTs < sod && it.dueAtTs >= CARRY_SINCE);
+  if(!late.length) return;
+  carrying = true;
+  try{
+    const label = new Date(sod).toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'});
+    for(const it of late){
+      const at = new Date(sod); if(it.time) at.setHours(9, 0, 0, 0); else at.setHours(0, 1, 0, 0);
+      const fields = {dueAtTs: at.getTime(), time: it.time ? '09:00' : null};
+      Object.assign(fields, {dueDateLabel: label, notifiedAt: null});
+      await myDayCol.doc(it.id).update(Object.assign({movedFromTs: it.movedFromTs || it.dueAtTs}, fields));
+      if(it.linkedId){ try{ await myDayCol.doc(it.linkedId).update(fields); }catch(e){} }
+    }
+  } finally { carrying = false; }
+}
+setInterval(() => { carryOverSchedule().catch(e => console.warn('Carry-over failed:', e)); }, 10 * 60000);
+
 /* ---------- live data ---------- */
 function setLive(ok, text){ $('livePill').dataset.base = text; renderLive(); }
 function startData(){
@@ -2415,6 +2442,7 @@ function startData(){
     setTimeout(checkAlarms, 300);
     setLive(!snap.metadata.fromCache, snap.metadata.fromCache ? 'OFFLINE' : 'LIVE');
     render();
+    if(!snap.metadata.fromCache) carryOverSchedule().catch(e => console.warn('Carry-over failed:', e));
   }, err => { console.error(err); setLive(false, 'NOT CONNECTED'); }));
   unsubs.push(inboxCol.where('inInbox', '==', true).onSnapshot(snap => {
     emails = snap.docs.map(d => Object.assign({id: d.id}, d.data()));
