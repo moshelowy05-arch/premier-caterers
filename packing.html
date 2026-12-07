@@ -77,6 +77,10 @@
   .row.packed .it b{text-decoration:line-through;color:var(--muted)}
   .it small{display:block;font-size:13px;color:var(--muted);margin-top:2px}
   .qty{min-width:64px;text-align:right;font-size:18px;font-weight:700}
+  .qty.sq{display:flex;flex-direction:column;align-items:flex-end;min-width:84px;line-height:1.15}
+  .qty.sq s{text-decoration:line-through;text-decoration-thickness:3px;color:#6B7280}
+  .qty.sq small{font-size:13px;font-weight:800;color:#78350F;white-space:nowrap}
+  .qty.sq small.sh{background:#FDE68A;border-radius:5px;padding:1px 6px;margin-top:2px}
   h2.sec{font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:var(--navy);margin:16px 2px 6px}
   h2.part{font-size:18px;font-weight:800;margin:20px 2px 4px}
   .list{display:flex;flex-direction:column;gap:6px}
@@ -190,12 +194,13 @@ function packId(num){ return S.weekOf+'_'+num; }
 function stateOf(num,it){ const d=S.packDocs[packId(num)]; return (d && d.items && d.items[itemKey(it)]) || null; }
 
 function numOf(q){ const m=String(q||'').trim().match(/^(\d+(?:\.\d+)?)\s*(x|ea|each|pcs?|pieces?)?\s*$/i); return m?parseFloat(m[1]):null; }
-function shortText(it,st){
+function shortParts(it,st){
   const need=numOf(it.qty), got=numOf(st.n);
-  let t = 'SHORT: packed '+esc(st.n||'?')+' of '+esc(it.qty||'?');
-  if(need!=null && got!=null && need>got) t += ' · need '+(Math.round((need-got)*100)/100)+' more';
-  return t;
+  const packed='packed '+esc(st.n||'?');
+  const sh = (need!=null && got!=null && need>got) ? 'short '+(Math.round((need-got)*100)/100) : '';
+  return { packed, short: sh };
 }
+function shortText(it,st){ const p=shortParts(it,st); return 'SHORT: '+p.packed+(p.short?' / '+p.short:' of '+esc(it.qty||'?')); }
 async function setItem(num,it,next,extra){
   const id=packId(num), k=itemKey(it);
   const val = next==='todo' ? null : Object.assign({ s:next, by:S.packer||'?', at:Date.now(), item:it.item }, extra||{});
@@ -221,6 +226,7 @@ function tapItem(num,idx){
   const job=S.week.jobs.find(j=>j.num===num); const it=job.items[idx];
   if(isDirect(it)) return;
   const cur=(stateOf(num,it)||{}).s||'todo';
+  if(cur==='short'||cur==='missing'){ openShort(num,idx); return; }
   setItem(num,it, cur==='todo'?'packed':'todo');
 }
 // The ✕ button on the right = missing. Tap it again = undo.
@@ -228,7 +234,6 @@ function missItem(num,idx){
   const job=S.week.jobs.find(j=>j.num===num); const it=job.items[idx];
   if(isDirect(it)) return;
   const cur=(stateOf(num,it)||{}).s||'todo';
-  if(cur==='missing'||cur==='short'){ setItem(num,it,'todo'); return; }
   openShort(num,idx);
 }
 // Pop-up: how many did you pack?
@@ -236,26 +241,32 @@ function openShort(num,idx){
   const job=S.week.jobs.find(j=>j.num===num); const it=job.items[idx];
   closeShort();
   const numeric = numOf(it.qty)!=null;
+  const cur=stateOf(num,it)||{}; const editing = cur.s==='short'||cur.s==='missing';
+  const now = cur.s==='short' ? `<p class="sub2" style="color:#78350F;font-weight:700">Now / Ahora: ◐ ${esc(shortText(it,cur).replace('SHORT: ',''))}</p>` : cur.s==='missing' ? `<p class="sub2" style="color:#7A2E0E;font-weight:700">Now / Ahora: ✕ MISSING / FALTA</p>` : '';
   const ov=document.createElement('div'); ov.className='ov'; ov.id='shortov';
   ov.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-label="Missing or short">
     <h3>${esc(it.item)}</h3>
-    <p class="sub2">Needed / Necesita: <b>${esc(it.qty||'?')}</b><br>How many did you pack? / ¿Cuántos empacó?</p>
-    <input id="shortin" ${numeric?'type="text" inputmode="numeric" pattern="[0-9.]*"':'type="text"'} autocomplete="off" placeholder="${numeric?'e.g. 30':'e.g. 1 qt'}">
-    <button class="bt go" onclick="saveShort(${num},${idx})">◐ Save SHORT / Guardar</button>
+    <p class="sub2">Needed / Necesita: <b>${esc(it.qty||'?')}</b><br>${editing?'Update - how many packed now? / ¿Cuántos tiene ahora?':'How many did you pack? / ¿Cuántos empacó?'}</p>${now}
+    <input id="shortin" ${numeric?'type="text" inputmode="numeric" pattern="[0-9.]*"':'type="text"'} autocomplete="off" placeholder="${numeric?'e.g. 30':'e.g. 1 qt'}" value="${cur.s==='short'?esc(cur.n||''):''}">
+    <button class="bt go" onclick="saveShort(${num},${idx})">◐ Save / Guardar</button>
     <button class="bt none" onclick="saveMissing(${num},${idx})">✕ None - totally MISSING / Nada - FALTA</button>
+    ${editing?`<button class="bt" onclick="clearItem(${num},${idx})">○ Clear - nothing wrong / Borrar</button>`:''}
     <button class="bt" onclick="closeShort()">Cancel / Cancelar</button></div>`;
   ov.addEventListener('click',e=>{ if(e.target===ov) closeShort(); });
   document.body.appendChild(ov);
-  setTimeout(()=>{ const i=document.getElementById('shortin'); if(i) i.focus(); },50);
+  setTimeout(()=>{ const i=document.getElementById('shortin'); if(i){ i.focus(); i.select(); } },50);
 }
 function closeShort(){ const o=document.getElementById('shortov'); if(o) o.remove(); }
 function saveShort(num,idx){
   const job=S.week.jobs.find(j=>j.num===num); const it=job.items[idx];
   const v=(document.getElementById('shortin').value||'').trim();
   if(!v){ document.getElementById('shortin').style.borderColor='#B45309'; document.getElementById('shortin').placeholder='Type how many / Escriba cuántos'; return; }
-  const z=numOf(v); closeShort();
-  if(z===0) setItem(num,it,'missing'); else setItem(num,it,'short',{n:v});
+  const z=numOf(v), need=numOf(it.qty); closeShort();
+  if(z===0) setItem(num,it,'missing');
+  else if(z!=null && need!=null && z>=need) setItem(num,it,'packed');   // got the full amount -> packed
+  else setItem(num,it,'short',{n:v});
 }
+function clearItem(num,idx){ const job=S.week.jobs.find(j=>j.num===num); const it=job.items[idx]; closeShort(); setItem(num,it,'todo'); }
 function saveMissing(num,idx){ const job=S.week.jobs.find(j=>j.num===num); const it=job.items[idx]; closeShort(); setItem(num,it,'missing'); }
 
 // ── Screens ──
@@ -369,10 +380,12 @@ function renderJob(){
     if(s==='direct') sub+=' · delivers to venue · not packed here / va directo';
     if(s==='packed') sub+=' · ✓ '+esc(st.by)+' · '+fmtTime(st.at);
     if(s==='missing') sub+=' · ✕ MISSING / FALTA · '+esc(st.by)+' · '+fmtTime(st.at);
-    if(s==='short') sub+=' · ◐ '+shortText(it,st)+' · '+esc(st.by)+' · '+fmtTime(st.at);
+    if(s==='short') sub+=' · ◐ SHORT · '+esc(st.by)+' · '+fmtTime(st.at);
     const label = s==='packed'?'packed':s==='missing'?'missing':s==='short'?'short':s==='direct'?'delivered to venue':'not packed';
-    const mb = s==='direct' ? '' : `<button class="mbtn" onclick="missItem(${job.num},${idx})" aria-label="${(s==='missing'||s==='short')?'Undo':'Mark missing or short'}: ${esc(it.item)}">${s==='short'?'◐':'✕'}<small>${(s==='missing'||s==='short')?'UNDO':'MISSING'}</small></button>`;
-    html+=`<div class="row ${s}"><button class="rmain" onclick="tapItem(${job.num},${idx})" ${s==='direct'?'disabled':''} aria-label="${esc(it.item)}, ${label}">${box}<span class="it"><b>${esc(it.item)}</b><small>${sub}</small></span><span class="qty">${esc(it.qty)}</span></button>${mb}</div>`;
+    let qtyHtml=`<span class="qty">${esc(it.qty)}</span>`;
+    if(s==='short'){ const sp=shortParts(it,st); qtyHtml=`<span class="qty sq"><s>${esc(it.qty)}</s><small>${sp.packed}</small>${sp.short?`<small class="sh">${sp.short}</small>`:''}</span>`; }
+    const mb = s==='direct' ? '' : `<button class="mbtn" onclick="missItem(${job.num},${idx})" aria-label="${(s==='missing'||s==='short')?'Edit':'Mark missing or short'}: ${esc(it.item)}">${s==='short'?'◐':'✕'}<small>${(s==='missing'||s==='short')?'EDIT':'MISSING'}</small></button>`;
+    html+=`<div class="row ${s}"><button class="rmain" onclick="tapItem(${job.num},${idx})" ${s==='direct'?'disabled':''} aria-label="${esc(it.item)}, ${label}">${box}<span class="it"><b>${esc(it.item)}</b><small>${sub}</small></span>${qtyHtml}</button>${mb}</div>`;
   });
   const partBtns = parts.length>1 ? ['all',...parts].map(p=>`<button class="f ${S.part===p?'on':''}" onclick="S.part='${p}';render()">${p==='all'?'All parts':esc(p.toUpperCase())}</button>`).join('') : '';
   const notes=(job.notes||[]).map(n=>`<span class="tag allergy" style="font-size:15px;padding:6px 10px">⚠ ${esc(n)}</span>`).join(' ');
@@ -383,7 +396,7 @@ function renderJob(){
   <div class="wrap">
     <div class="sum"><b>${info.packed}</b><span style="font-weight:600;color:var(--muted)">of ${info.total} packed</span>${info.missing?`<span class="tag miss" style="margin-left:8px">✕ ${info.missing} missing</span>`:''}${info.short?`<span class="tag short" style="margin-left:8px">◐ ${info.short} short</span>`:''}</div>
     <div class="filters">${partBtns}<button class="f ${S.filter==='all'?'on':''}" onclick="S.filter='all';render()">All items</button><button class="f ${S.filter==='todo'?'on':''}" onclick="S.filter='todo';render()">To pack / missing / short</button></div>
-    <p style="font-size:13px;color:var(--muted);margin:4px 2px 0">Tap item = packed ✓ (tap again to undo) · ✕ button = missing or short / falta</p>
+    <p style="font-size:13px;color:var(--muted);margin:4px 2px 0">Tap item = packed ✓ (tap again to undo) · ✕ / ◐ button = missing, short, or edit / falta</p>
     <div class="list">${html||'<p class="note">○ Nothing to show.</p>'}</div>
   </div>`;
 }
