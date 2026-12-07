@@ -98,6 +98,23 @@
   .login{max-width:420px;margin:40px auto;background:#fff;border-radius:14px;border:2px solid var(--line);padding:24px;display:flex;flex-direction:column;gap:12px}
   .login input{height:48px;border:1.5px solid #C9C6BE;border-radius:10px;padding:0 12px;font:inherit;font-size:16px}
   .login button{height:52px;border:none;border-radius:12px;background:var(--navy);color:#fff;font-weight:700;font-size:17px}
+  .printsheet{display:none}
+  @media print{
+    body{background:#fff}
+    .top,.wrap,.ov{display:none!important}
+    .printsheet{display:block;color:#000;font-size:11pt}
+    .printsheet h1{font-size:20pt;margin-bottom:2px}
+    .printsheet .ps-sub{font-size:10pt;margin-bottom:8px}
+    .printsheet h2{font-size:11pt;text-transform:uppercase;letter-spacing:.6px;border-bottom:2px solid #000;margin:12px 0 4px;padding-bottom:2px;break-after:avoid}
+    .printsheet .pr{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #999;break-inside:avoid}
+    .printsheet .pb{width:18px;height:18px;border:2px solid #000;flex-shrink:0;text-align:center;font-weight:800;font-size:13pt;line-height:14px}
+    .printsheet .pb.packed{background:#000;color:#fff}
+    .printsheet .pi{flex:1;font-weight:600}
+    .printsheet .pq{min-width:70px;text-align:right;font-weight:700}
+    .printsheet .pv{min-width:90px;font-size:9pt}
+    .printsheet .ps{min-width:120px;font-size:9pt;font-weight:700}
+    @page{margin:12mm}
+  }
   .back{height:44px;padding:0 14px;border-radius:10px;border:2px solid #4B5563;background:transparent;color:#fff;font-weight:700}
 </style>
 </head>
@@ -363,6 +380,21 @@ function renderIssues(){
 }
 function openJob(num){ S.job=num; S.part='all'; S.filter='all'; S.screen='job'; render(); window.scrollTo(0,0); }
 
+function printJob(){ window.print(); }
+function printSheet(job,info){
+  let h='', lastPart='', lastSec=''; const parts=[...new Set(job.items.map(it=>it.part))];
+  job.items.forEach(it=>{
+    const st=stateOf(job.num,it); const s=isDirect(it)?'direct':((st&&st.s)||'todo');
+    if(it.part!==lastPart){ if(parts.length>1) h+=`<h2 style="font-size:14pt">${esc(it.part.toUpperCase())}</h2>`; lastPart=it.part; lastSec=''; }
+    if(it.section!==lastSec){ h+=`<h2>${esc(it.section||'Other')}</h2>`; lastSec=it.section; }
+    const box = s==='packed'?'<span class="pb packed">✓</span>':s==='missing'?'<span class="pb">✕</span>':s==='short'?'<span class="pb">◐</span>':s==='direct'?'<span class="pb" style="border-style:dashed;font-size:9pt">→</span>':'<span class="pb"></span>';
+    const status = s==='packed'?'✓ PACKED':s==='missing'?'✕ MISSING':s==='short'?'◐ '+shortText(it,st):s==='direct'?'→ DELIVERS TO VENUE':'';
+    h+=`<div class="pr">${box}<span class="pi">${esc(it.item)}</span><span class="pq">${esc(it.qty||'')}</span><span class="pv">${esc(it.vendor||'')}</span><span class="ps">${status}</span></div>`;
+  });
+  const now=new Date().toLocaleString('en-US',{weekday:'short',month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'});
+  return `<div class="printsheet"><h1>JOB ${job.num} · ${esc(info.name)}</h1>
+    <div class="ps-sub">${esc(info.day)} · ${esc(info.guests)} guests · ${esc(weLabel(S.weekOf))} · ${info.packed} of ${info.total} packed${info.missing?' · '+info.missing+' missing':''}${info.short?' · '+info.short+' short':''} · printed ${esc(now)}</div>${h}</div>`;
+}
 function renderJob(){
   const job=S.week && S.week.jobs.find(j=>j.num===S.job);
   if(!job){ S.screen='jobs'; return renderJobs(); }
@@ -395,10 +427,10 @@ function renderJob(){
     <button class="who sp" onclick="S.screen='who';render()"><b>${esc(S.packer||'')}</b><small>Switch person</small></button></div>
   <div class="wrap">
     <div class="sum"><b>${info.packed}</b><span style="font-weight:600;color:var(--muted)">of ${info.total} packed</span>${info.missing?`<span class="tag miss" style="margin-left:8px">✕ ${info.missing} missing</span>`:''}${info.short?`<span class="tag short" style="margin-left:8px">◐ ${info.short} short</span>`:''}</div>
-    <div class="filters">${partBtns}<button class="f ${S.filter==='all'?'on':''}" onclick="S.filter='all';render()">All items</button><button class="f ${S.filter==='todo'?'on':''}" onclick="S.filter='todo';render()">To pack / missing / short</button></div>
+    <div class="filters">${partBtns}<button class="f ${S.filter==='all'?'on':''}" onclick="S.filter='all';render()">All items</button><button class="f ${S.filter==='todo'?'on':''}" onclick="S.filter='todo';render()">To pack / missing / short</button><button class="f" onclick="printJob()">🖨 Print / Imprimir</button></div>
     <p style="font-size:13px;color:var(--muted);margin:4px 2px 0">Tap item = packed ✓ (tap again to undo) · ✕ / ◐ button = missing, short, or edit / falta</p>
     <div class="list">${html||'<p class="note">○ Nothing to show.</p>'}</div>
-  </div>`;
+  </div>${printSheet(job,info)}`;
 }
 </script>
 </body>
