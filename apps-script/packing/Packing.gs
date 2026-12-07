@@ -5,24 +5,80 @@
 // and returns each job tab (#1, #2, ...) as a list of items.
 // It only READS. It never changes the sheet.
 //
+// SECURITY (Dec 2026): it answers ONLY a real staff login. packing.html
+// sends the signed-in person's Firebase login token in the request body
+// (never in the web address). This script asks Google to confirm the token,
+// then checks it is a password login on the staff list below. Anyone else
+// gets "Not allowed" and no data.
+// Adding a staff member: add the email to PK_STAFF below too (as well as
+// staffEmails() in firestore.rules and PC_EMAILS in index.html).
+//
 // Deploy: Deploy → New deployment → Web app →
 //   Execute as: Me (events@) · Who has access: Anyone
 // Later updates: Manage deployments → edit → New version (URL stays the same).
 // ============================================================
 
 var PK_WE_FOLDER_ID = '14YDEYkCCUyqK4cwhIbGLJwNhp-pLzsV0'; // folder holding the weekly W/E sheets
+var PK_FIREBASE_KEY = 'AIzaSyCeBI51t7ydOt6uOuvJ1BjQhwiX9d8jaJc';   // same public web key as packing.html
+var PK_SITE = 'https://premier-caterers.github.io/';
+var PK_STAFF = [
+  'kenny@thepremiercaterer.com',
+  'shelley@thepremiercaterer.com',
+  'joshg@thepremiercaterer.com',
+  'bnash.premiercaterers@gmail.com',
+  'kitchen@thepremiercaterer.com'
+];
 
+function pkJson_(out) {
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// Without a login there is nothing here but a health check.
 function doGet(e) {
   var p = (e && e.parameter) || {};
+  if (p.action === 'ping') return pkJson_({ ok: true, at: new Date().toISOString() });
+  return pkJson_({ ok: false, error: 'Not allowed' });
+}
+
+// packing.html sends: {"action":"week","weekOf":"YYYY-MM-DD","token":"<firebase login token>"}
+function doPost(e) {
   var out;
   try {
-    if (p.action === 'week') out = pkWeek_(p.weekOf);
-    else if (p.action === 'ping') out = { ok: true, at: new Date().toISOString() };
+    var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    var who = pkCheckLogin_(body.token);
+    if (!who) return pkJson_({ ok: false, error: 'Not allowed - sign in with the kitchen login' });
+    if (body.action === 'week') out = pkWeek_(body.weekOf);
     else out = { ok: false, error: 'Unknown action' };
   } catch (err) {
     out = { ok: false, error: String(err) };
   }
-  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+  return pkJson_(out);
+}
+
+// Asks Google whether the token is a real, current login for our Firebase project.
+// Returns the staff email, or '' if not allowed. Good answers are remembered 10 minutes.
+function pkCheckLogin_(token) {
+  token = String(token || '');
+  if (token.length < 100 || token.length > 4000) return '';
+  var cache = CacheService.getScriptCache();
+  var key = 'pk_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token));
+  var hit = cache.get(key);
+  if (hit) return hit;
+  var res = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + PK_FIREBASE_KEY, {
+    method: 'post',
+    contentType: 'application/json',
+    payload: JSON.stringify({ idToken: token }),
+    headers: { Referer: PK_SITE },
+    muteHttpExceptions: true
+  });
+  if (res.getResponseCode() !== 200) return '';
+  var u = (JSON.parse(res.getContentText()).users || [])[0];
+  if (!u || u.disabled) return '';
+  var email = String(u.email || '').toLowerCase();
+  var hasPassword = (u.providerUserInfo || []).some(function (pi) { return pi.providerId === 'password'; });
+  if (!hasPassword || PK_STAFF.indexOf(email) < 0) return '';
+  cache.put(key, email, 600);
+  return email;
 }
 
 // weekOf = 'YYYY-MM-DD' (the Sunday that ends the week, same as the Hub)

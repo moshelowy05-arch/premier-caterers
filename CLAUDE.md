@@ -76,7 +76,8 @@ can be stale for ~5 minutes after a push).
 - Permissions: staff-only collections need a real staff login; public pages
   (form, portal, sign, timeclock, truck checklist, follow-up action, brief,
   drop-off) sign in anonymously. Adding a staff member = `staffEmails()` in
-  `firebase/firestore.rules` AND `PC_EMAILS` in `index.html`, then republish rules.
+  `firebase/firestore.rules` AND `PC_EMAILS` in `index.html` AND `PK_STAFF` in
+  `apps-script/packing/Packing.gs`, then republish rules and redeploy Packing.
 - Dead code — leave alone: legacy `groceryLink`, `renderGrocery` /
   `groceryLists` / `groceryStations`; `renderDetail` / `.detail-panel` is the
   fallback for very old events and must not be deleted.

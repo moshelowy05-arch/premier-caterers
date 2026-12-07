@@ -141,7 +141,9 @@ async function loadWeek(){
   const w=S.weekOf;
   try{
     if(PK_URL.indexOf('__')===0) throw new Error('The packing script address is not set yet.');
-    const r = await fetch(PK_URL+'?action=week&weekOf='+encodeURIComponent(w));
+    const token = await firebase.auth().currentUser.getIdToken();
+    // Login token goes in the body (text/plain avoids an extra browser check), never in the address
+    const r = await fetch(PK_URL,{ method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({ action:'week', weekOf:w, token }) });
     const d = await r.json();
     if(!d.ok) throw new Error(d.error||'Could not read the W/E sheet');
     if(w!==S.weekOf) return;
