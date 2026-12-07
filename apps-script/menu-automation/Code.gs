@@ -317,7 +317,7 @@ function doGet(e) {
   if (params.action === 'gmailList')    return _pcJson(pcGmailList_(params.q, params.max));
   if (params.action === 'gmailGet')     return _pcJson(pcGmailGet_(params.id));
   if (params.action === 'gmailProfile') return _pcJson(pcGmailProfile_());
-  if (params.action === 'smsSend')     return _pcJson(pcAlloSms_(params.to, params.body));
+  if (params.action === 'smsSend')     return _pcJson(pcTwilioSms_(params.to, params.body));  // Twilio (A2P approved Dec 7 2026)
   if (params.action === 'calAdd')      return _pcJson(pcCalAdd_(params));
   if (params.action === 'calMark')     return _pcJson(pcCalMark_(params));
   if (params.action === 'calUpdate')   return _pcJson(pcCalUpdate_(params));
@@ -1301,10 +1301,9 @@ function testTwilioSms(){
 }
 
 // ── ALLO SMS RELAY ────────────────────────────────────────────
-// In active use while Twilio's A2P 10DLC registration is still pending —
-// Allo's number is already approved for texting. smsSend (above) now routes
-// here instead of pcTwilioSms_. Twilio's code is untouched, so switching
-// back later is just changing that one routing line back.
+// NOT IN USE. Allo was cancelled Dec 6 2026 and Twilio's A2P registration
+// was approved Dec 7 2026, so smsSend (above) routes to pcTwilioSms_ again.
+// Kept only for reference.
 //
 // SETUP (one time):
 //   1. In Allo: Settings → API → Create API Key, with the SMS_SEND scope
