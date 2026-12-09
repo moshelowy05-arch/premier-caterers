@@ -7,7 +7,7 @@ edit → **New version**.
 
 | Folder | Apps Script project | Runs as |
 |---|---|---|
-| `menu-automation/` | **Premier Caterers Menu Automation** — `Code.gs` (web-app relay), `FollowupApi.gs`, `EmailFiling.gs`, `ChecklistEmails.gs` | events@ |
+| `menu-automation/` | **Premier Caterers Menu Automation** — `Code.gs` (web-app relay), `FollowupApi.gs`, `EmailFiling.gs`, `ChecklistEmails.gs`, `DropoffGrocery.gs` (writes drop-off orders onto the W/E sheet, hourly) | events@ |
 | `gmail-button/` | **Premier Caterers Gmail button** — `Button.gs` (Gmail add-on), `Server.gs`, `appsscript.json` | events@ (installed by each user) |
 | `gmail-labels/` | **"In client file" Gmail label** — `Labeler.gs`, `appsscript.json`. Set up separately in each inbox | each inbox |
 
