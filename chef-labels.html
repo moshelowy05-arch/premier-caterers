@@ -289,12 +289,23 @@ function shapePath(ctx,kind,x,y,s){
   if(kind==='octagon') return P([[30,3],[70,3],[97,30],[97,70],[70,97],[30,97],[3,70],[3,30]]);
   if(kind==='star') return P([[50,2],[62,36],[98,37],[69,59],[80,95],[50,74],[20,95],[31,59],[2,37],[38,36]]);
 }
-function drawShape(ctx,jobTxt,x,y,s){
+// withWord: print the small word "JOB" inside the shape, above the number (labels only).
+function drawShape(ctx,jobTxt,x,y,s,withWord){
   const kind=shapeOf(jobTxt);
   shapePath(ctx,kind,x,y,s); ctx.fillStyle='#000'; ctx.fill();
-  const cy = kind==='triangle'? y+s*0.66 : kind==='star'? y+s*0.58 : y+s*0.53;
-  const fs = s*(jobTxt.length>2?0.34:jobTxt.length>1?0.44:0.52) * (kind==='triangle'||kind==='star'?0.78:1);
+  const tight = kind==='triangle'||kind==='star';
+  let cy = kind==='triangle'? y+s*0.66 : kind==='star'? y+s*0.58 : y+s*0.53;
+  let fs = s*(jobTxt.length>2?0.34:jobTxt.length>1?0.44:0.52) * (tight?0.78:1);
   ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  if(withWord){
+    // word on top, number below; numbers a little smaller so both fit inside the shape
+    const wy = kind==='triangle'? y+s*0.55 : kind==='star'? y+s*0.44 : kind==='diamond'? y+s*0.33 : y+s*0.29;
+    const wf = s*(tight?0.10:kind==='diamond'?0.12:0.15);
+    ctx.font='900 '+Math.round(wf)+'px Arial, Helvetica, sans-serif';
+    ctx.fillText('JOB', x+s/2, wy);
+    cy = kind==='triangle'? y+s*0.76 : kind==='star'? y+s*0.62 : kind==='diamond'? y+s*0.58 : y+s*0.60;
+    fs = fs*(tight?0.72:kind==='diamond'?0.78:0.86);
+  }
   ctx.font='900 '+Math.round(fs)+'px Arial, Helvetica, sans-serif';
   ctx.fillText(jobTxt, x+s/2, cy);
   ctx.textAlign='left'; ctx.textBaseline='alphabetic'; ctx.fillStyle='#000';
@@ -356,12 +367,12 @@ function drawLabel(L,sizeKey){
     // left: shape + section/event, item big, PAN box · right: QR + SCANNED
     const qrS=Math.round(1.25*DPI), rx=W-m-qrS;
     const shS=Math.round(1.0*DPI);
-    drawShape(ctx,L.job,m,m,shS);
+    drawShape(ctx,L.job,m,m,shS,true);
     const tx=m+shS+Math.round(0.1*DPI), tw=rx-Math.round(0.1*DPI)-tx;
-    let f=oneLine(ctx,'JOB '+L.job,tw,48,30,'900'); ctx.font='900 '+f.fs+'px Arial'; ctx.fillText(f.text,tx,m+f.fs);
-    let y=m+f.fs+Math.round(0.06*DPI);
-    f=oneLine(ctx,L.event||'',tw,34,22,'700'); ctx.font='700 '+f.fs+'px Arial'; ctx.fillText(f.text,tx,y+f.fs); y+=f.fs+6;
-    if(L.day){ f=oneLine(ctx,L.day,tw,32,22,'800'); ctx.font='800 '+f.fs+'px Arial'; ctx.fillText(f.text,tx,y+f.fs); }
+    let y=m+Math.round(0.1*DPI);
+    let fe=fitBox(ctx,L.event||'',tw,Math.round(0.55*DPI),2,40,24,'800'); ctx.font='800 '+fe.fs+'px Arial';
+    fe.lines.forEach((l,i)=>ctx.fillText(l,tx,y+fe.fs+i*fe.fs*1.08)); y+=fe.lines.length*fe.fs*1.08+6;
+    if(L.day){ const f=oneLine(ctx,L.day,tw,34,22,'700'); ctx.font='700 '+f.fs+'px Arial'; ctx.fillText(f.text,tx,y+f.fs); }
     // station (section) above the item name, then the item
     let iy=m+shS+Math.round(0.08*DPI); const iw=rx-Math.round(0.12*DPI)-m;
     if(L.section){ const s=oneLine(ctx,String(L.section).toUpperCase(),iw,46,26,'800'); ctx.font='800 '+s.fs+'px Arial'; ctx.fillText(s.text,m,iy+s.fs); iy+=s.fs+8; }
@@ -382,7 +393,7 @@ function drawLabel(L,sizeKey){
   } else {
     // 3" wide × 5" tall
     const shS=Math.round(1.35*DPI), qrS=Math.round(1.25*DPI);
-    drawShape(ctx,L.job,m,m,shS);
+    drawShape(ctx,L.job,m,m,shS,true);
     const qx=W-m-qrS; drawQr(ctx,L.url,qx,m,qrS);
     const bs=Math.round(0.26*DPI), by=m+qrS+Math.round(0.06*DPI);
     ctx.font='900 26px Arial'; const sw=ctx.measureText('SCANNED').width;
@@ -390,8 +401,8 @@ function drawLabel(L,sizeKey){
     checkBox(ctx,bx,by,bs,5); ctx.fillText('SCANNED',bx+bs+10,by+bs*0.5+10);
     let y=Math.max(m+shS, by+bs)+Math.round(0.12*DPI);
     const fw=W-2*m;
-    let f=oneLine(ctx,'JOB '+L.job+(L.day?' · '+L.day:''),fw,40,26,'900'); ctx.font='900 '+f.fs+'px Arial'; ctx.fillText(f.text,m,y+f.fs); y+=f.fs+6;
-    f=oneLine(ctx,L.event||'',fw,32,22,'700'); ctx.font='700 '+f.fs+'px Arial'; ctx.fillText(f.text,m,y+f.fs); y+=f.fs+14;
+    let f=oneLine(ctx,String(L.event||'').toUpperCase(),fw,40,26,'800'); ctx.font='800 '+f.fs+'px Arial'; ctx.fillText(f.text,m,y+f.fs); y+=f.fs+6;
+    if(L.day){ f=oneLine(ctx,L.day,fw,32,22,'700'); ctx.font='700 '+f.fs+'px Arial'; ctx.fillText(f.text,m,y+f.fs); y+=f.fs+14; } else y+=8;
     ctx.fillRect(m,y,fw,5); y+=18;
     // station (section) above the item name, then the item
     if(L.section){ const s=oneLine(ctx,String(L.section).toUpperCase(),fw,54,30,'800'); ctx.font='800 '+s.fs+'px Arial'; ctx.fillText(s.text,m,y+s.fs); y+=s.fs+12; }
