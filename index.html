@@ -15214,8 +15214,12 @@ async function confirmSendPaymentEmail(eid){
     const b64 = await htmlToPdfBase64(html, invoiceFileName(eid));
     attachments = [{ filename: invoiceFileName(eid)+'.pdf', mime:'application/pdf', base64:b64 }];
   } catch(err){
-    // Fall back to sending the email without an attachment rather than failing outright.
-    console.warn('Invoice PDF build failed, sending without attachment:', err);
+    // Don't let a client get this email without the invoice unless Kenny says so.
+    console.warn('Invoice PDF build failed:', err);
+    if(!confirm('The invoice PDF could not be built, so this email would go out with no invoice attached. Send anyway?')){
+      if(btn){ btn.disabled=false; btn.textContent='Send'; }
+      return;
+    }
   }
   attachments = attachments.concat(takeManualAttachments('payment'));
   if(btn) btn.textContent='Sending...';
@@ -15881,21 +15885,49 @@ function _bytesToB64(bytes){
 }
 // Render a full HTML document string to PDF bytes (ArrayBuffer) using html2pdf,
 // inside an isolated off-screen iframe so the document's CSS can't touch the app.
+// html2pdf is loaded INSIDE the iframe and run there. (Dec 2026 fix: running the
+// app's own copy cloned the invoice into the app page, which dropped the invoice's
+// styles and, whenever the app was scrolled down, captured an empty area — so
+// clients received blank invoice PDFs.) A final check refuses to return a blank page.
 async function _htmlToPdfArrayBuffer(html){
-  await ensureHtml2Pdf();
+  const H2P_SRC='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
   const f=document.createElement('iframe');
   f.setAttribute('aria-hidden','true');
   f.style.cssText='position:fixed;right:0;bottom:0;width:850px;height:1100px;border:0;opacity:0;pointer-events:none;z-index:-1';
   document.body.appendChild(f);
-  const d=f.contentWindow.document; d.open(); d.write(html); d.close();
-  await new Promise(res=>{ let done=false; const go=()=>{ if(!done){done=true;res();} }; try{ f.onload=()=>setTimeout(go,350); }catch(e){} setTimeout(go,1000); });
-  const opts={ margin:0, image:{type:'jpeg',quality:0.96}, html2canvas:{scale:2, useCORS:true, backgroundColor:'#ffffff'}, jsPDF:{unit:'mm',format:'letter',orientation:'portrait'}, pagebreak:{mode:['css','legacy']} };
   let ab=null;
   try{
-    const pdf=await window.html2pdf().set(opts).from(d.body).toPdf().get('pdf');
+    const w=f.contentWindow, d=w.document; d.open(); d.write(html); d.close();
+    await new Promise(res=>{ let done=false; const go=()=>{ if(!done){done=true;res();} }; try{ f.onload=()=>setTimeout(go,350); }catch(e){} setTimeout(go,1000); });
+    // Wait for images (logo) to finish decoding before capturing.
+    await Promise.all([...d.images].map(im=>im.complete?null:new Promise(r=>{ im.onload=im.onerror=r; setTimeout(r,3000); })));
+    await new Promise((res,rej)=>{
+      const s=d.createElement('script'); s.src=H2P_SRC;
+      s.onload=()=>res(); s.onerror=()=>rej(new Error('Could not load PDF maker'));
+      (d.head||d.documentElement).appendChild(s);
+    });
+    if(!w.html2pdf) throw new Error('PDF maker did not load');
+    const opts={ margin:0, image:{type:'jpeg',quality:0.96}, html2canvas:{scale:2, useCORS:true, backgroundColor:'#ffffff', scrollX:0, scrollY:0}, jsPDF:{unit:'mm',format:'letter',orientation:'portrait'}, pagebreak:{mode:['css','legacy'], avoid:['tr','.totals','.tot-row','.notes','.footer']} };
+    const wk=w.html2pdf().set(opts).from(d.body).toCanvas();
+    const canvas=await wk.get('canvas');
+    if(_canvasLooksBlank(canvas)) throw new Error('PDF came out blank');
+    const pdf=await wk.toPdf().get('pdf');
     ab=pdf.output('arraybuffer');
   } finally { try{ document.body.removeChild(f); }catch(e){} }
   return ab;
+}
+// True when a rendered canvas is empty or (nearly) all white.
+function _canvasLooksBlank(canvas){
+  try{
+    if(!canvas || !canvas.width || !canvas.height) return true;
+    const sw=Math.min(canvas.width,400), sh=Math.min(canvas.height,600);
+    const c=document.createElement('canvas'); c.width=sw; c.height=sh;
+    const x=c.getContext('2d'); x.drawImage(canvas,0,0,sw,sh);
+    const px=x.getImageData(0,0,sw,sh).data;
+    let dark=0;
+    for(let i=0;i<px.length;i+=4){ if(px[i]<200||px[i+1]<200||px[i+2]<200) dark++; }
+    return dark < 50;
+  }catch(e){ return false; }
 }
 // Base64 wrapper around _htmlToPdfArrayBuffer, used by the payment-confirm
 // email. Same guts, but returns the base64 string a Gmail attachment expects.
