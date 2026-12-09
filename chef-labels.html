@@ -306,13 +306,9 @@ function drawShape(ctx,jobTxt,x,y,s,withWord,drop){
   let fs = s*(jobTxt.length>2?0.34:jobTxt.length>1?0.44:0.52) * (tight?0.78:1);
   ctx.fillStyle=drop?'#000':'#fff'; ctx.textAlign='center'; ctx.textBaseline='middle';
   if(withWord && drop){
-    // two small lines DROP / OFF, number below
-    const wf=s*(tight?0.085:kind==='diamond'?0.10:0.125);
-    const w1 = kind==='triangle'? y+s*0.47 : kind==='star'? y+s*0.40 : kind==='diamond'? y+s*0.30 : y+s*0.24;
-    ctx.font='900 '+Math.round(wf)+'px Arial, Helvetica, sans-serif';
-    ctx.fillText('DROP', x+s/2, w1); ctx.fillText('OFF', x+s/2, w1+wf*1.05);
-    cy = kind==='triangle'? y+s*0.75 : kind==='star'? y+s*0.64 : kind==='diamond'? y+s*0.62 : y+s*0.64;
-    fs = fs*(tight?0.62:kind==='diamond'?0.66:0.74);
+    // drop off: number only, the words DROP OFF go in a big banner next to/under the shape
+    fs = fs*(kind==='star'?0.66:tight?0.92:1);
+    if(kind==='star') cy=y+s*0.60;
   } else if(withWord){
     // word on top, number below; numbers a little smaller so both fit inside the shape
     const wy = kind==='triangle'? y+s*0.55 : kind==='star'? y+s*0.44 : kind==='diamond'? y+s*0.33 : y+s*0.29;
@@ -368,6 +364,15 @@ function oneLine(ctx,text,maxW,big,small,weight){
   let t=String(text); while(t.length>1 && ctx.measureText(t+'…').width>maxW) t=t.slice(0,-1);
   return { fs:small, text:t+(t.length<String(text).length?'…':'') };
 }
+// Outlined DROP OFF banner (matches the outlined shape). Returns the height used.
+function dropBanner(ctx,x,y,w,h){
+  ctx.lineWidth=Math.max(5,Math.round(h*0.1)); ctx.strokeStyle='#000';
+  const lw=ctx.lineWidth; ctx.strokeRect(x+lw/2,y+lw/2,w-lw,h-lw);
+  const f=oneLine(ctx,'DROP OFF',w-2*lw-12,Math.round(h*0.62),20,'900');
+  ctx.font='900 '+f.fs+'px Arial'; ctx.textAlign='center'; ctx.fillStyle='#000';
+  ctx.fillText(f.text,x+w/2,y+h/2+f.fs*0.36); ctx.textAlign='left';
+  return h;
+}
 function checkBox(ctx,x,y,s,lw){ ctx.lineWidth=lw; ctx.strokeStyle='#000'; ctx.strokeRect(x,y,s,s); }
 
 // L = { job:'6', item, section, event, day, pan, of, url }
@@ -385,8 +390,9 @@ function drawLabel(L,sizeKey){
     const shS=Math.round(1.0*DPI);
     drawShape(ctx,L.job,m,m,shS,true,L.drop);
     const tx=m+shS+Math.round(0.1*DPI), tw=rx-Math.round(0.1*DPI)-tx;
-    let y=m+Math.round(0.1*DPI);
-    let fe=fitBox(ctx,L.event||'',tw,Math.round(0.55*DPI),2,40,24,'800'); ctx.font='800 '+fe.fs+'px Arial';
+    let y=m+Math.round(0.04*DPI);
+    if(L.drop){ y+=dropBanner(ctx,tx,y,tw,Math.round(0.36*DPI))+10; }
+    let fe=fitBox(ctx,L.event||'',tw,Math.round((L.drop?0.36:0.55)*DPI),2,40,24,'800'); ctx.font='800 '+fe.fs+'px Arial';
     fe.lines.forEach((l,i)=>ctx.fillText(l,tx,y+fe.fs+i*fe.fs*1.08)); y+=fe.lines.length*fe.fs*1.08+6;
     if(L.day){ const f=oneLine(ctx,L.day,tw,34,22,'700'); ctx.font='700 '+f.fs+'px Arial'; ctx.fillText(f.text,tx,y+f.fs); }
     // station (section) above the item name, then the item
@@ -417,6 +423,7 @@ function drawLabel(L,sizeKey){
     checkBox(ctx,bx,by,bs,5); ctx.fillText('SCANNED',bx+bs+10,by+bs*0.5+10);
     let y=Math.max(m+shS, by+bs)+Math.round(0.12*DPI);
     const fw=W-2*m;
+    if(L.drop){ y+=dropBanner(ctx,m,y,fw,Math.round(0.4*DPI))+12; }
     let f=oneLine(ctx,String(L.event||'').toUpperCase(),fw,40,26,'800'); ctx.font='800 '+f.fs+'px Arial'; ctx.fillText(f.text,m,y+f.fs); y+=f.fs+6;
     if(L.day){ f=oneLine(ctx,L.day,fw,32,22,'700'); ctx.font='700 '+f.fs+'px Arial'; ctx.fillText(f.text,m,y+f.fs); y+=f.fs+14; } else y+=8;
     ctx.fillRect(m,y,fw,5); y+=18;
