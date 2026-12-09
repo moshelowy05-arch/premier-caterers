@@ -188,6 +188,12 @@ async function loadWeek_(){
     const ev = await db.collection('events').where('weekOf','==',w).get();
     S.events = ev.docs.map(x=>({id:x.id,...x.data()}));
   }catch(e){ console.error(e); S.events=[]; }
+  // Drop-off orders linked to this week's jobs (a part like 6b can be a drop off on a catered job)
+  try{
+    const ids=new Set(S.events.map(e=>e.id));
+    const od = await db.collection('dropOffOrders').where('status','==','submitted').get();
+    S.dropOrders = od.docs.map(x=>({id:x.id,...x.data()})).filter(o=>o.linkedEventId && ids.has(o.linkedEventId));
+  }catch(e){ console.warn('drop-off orders',e); S.dropOrders=[]; }
   S.unsub = db.collection('packing').where('weekOf','==',w).onSnapshot(snap=>{
     S.packDocs={}; snap.forEach(doc=>{ S.packDocs[doc.id]=doc.data(); });
     if(S.screen==='jobs') render();
@@ -290,14 +296,24 @@ function shapePath(ctx,kind,x,y,s){
   if(kind==='star') return P([[50,2],[62,36],[98,37],[69,59],[80,95],[50,74],[20,95],[31,59],[2,37],[38,36]]);
 }
 // withWord: print the small word "JOB" inside the shape, above the number (labels only).
-function drawShape(ctx,jobTxt,x,y,s,withWord){
+// drop: drop-off label — white inside a thick black outline, with the words DROP OFF.
+function drawShape(ctx,jobTxt,x,y,s,withWord,drop){
   const kind=shapeOf(jobTxt);
   shapePath(ctx,kind,x,y,s); ctx.fillStyle='#000'; ctx.fill();
+  if(drop){ const b=s*0.09; shapePath(ctx,kind,x+b,y+b,s-2*b); ctx.fillStyle='#fff'; ctx.fill(); }
   const tight = kind==='triangle'||kind==='star';
   let cy = kind==='triangle'? y+s*0.66 : kind==='star'? y+s*0.58 : y+s*0.53;
   let fs = s*(jobTxt.length>2?0.34:jobTxt.length>1?0.44:0.52) * (tight?0.78:1);
-  ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.textBaseline='middle';
-  if(withWord){
+  ctx.fillStyle=drop?'#000':'#fff'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  if(withWord && drop){
+    // two small lines DROP / OFF, number below
+    const wf=s*(tight?0.085:kind==='diamond'?0.10:0.125);
+    const w1 = kind==='triangle'? y+s*0.47 : kind==='star'? y+s*0.40 : kind==='diamond'? y+s*0.30 : y+s*0.24;
+    ctx.font='900 '+Math.round(wf)+'px Arial, Helvetica, sans-serif';
+    ctx.fillText('DROP', x+s/2, w1); ctx.fillText('OFF', x+s/2, w1+wf*1.05);
+    cy = kind==='triangle'? y+s*0.75 : kind==='star'? y+s*0.64 : kind==='diamond'? y+s*0.62 : y+s*0.64;
+    fs = fs*(tight?0.62:kind==='diamond'?0.66:0.74);
+  } else if(withWord){
     // word on top, number below; numbers a little smaller so both fit inside the shape
     const wy = kind==='triangle'? y+s*0.55 : kind==='star'? y+s*0.44 : kind==='diamond'? y+s*0.33 : y+s*0.29;
     const wf = s*(tight?0.10:kind==='diamond'?0.12:0.15);
@@ -367,7 +383,7 @@ function drawLabel(L,sizeKey){
     // left: shape + section/event, item big, PAN box · right: QR + SCANNED
     const qrS=Math.round(1.25*DPI), rx=W-m-qrS;
     const shS=Math.round(1.0*DPI);
-    drawShape(ctx,L.job,m,m,shS,true);
+    drawShape(ctx,L.job,m,m,shS,true,L.drop);
     const tx=m+shS+Math.round(0.1*DPI), tw=rx-Math.round(0.1*DPI)-tx;
     let y=m+Math.round(0.1*DPI);
     let fe=fitBox(ctx,L.event||'',tw,Math.round(0.55*DPI),2,40,24,'800'); ctx.font='800 '+fe.fs+'px Arial';
@@ -393,7 +409,7 @@ function drawLabel(L,sizeKey){
   } else {
     // 3" wide × 5" tall
     const shS=Math.round(1.35*DPI), qrS=Math.round(1.25*DPI);
-    drawShape(ctx,L.job,m,m,shS,true);
+    drawShape(ctx,L.job,m,m,shS,true,L.drop);
     const qx=W-m-qrS; drawQr(ctx,L.url,qx,m,qrS);
     const bs=Math.round(0.26*DPI), by=m+qrS+Math.round(0.06*DPI);
     ctx.font='900 26px Arial'; const sw=ctx.measureText('SCANNED').width;
@@ -453,9 +469,20 @@ function tsplFor(c,sizeKey){
 }
 
 // Everything the label needs except the pan number (also what a phone sends to the kitchen queue).
+// Is this job part a drop off? Same signs the Hub uses: the event's type says "drop",
+// or a drop-off order from dropoff.html is linked to this exact part (e.g. 6b).
+function normJob(x){ const raw=String(x||'').replace(/^#/,'').trim(); const last=raw.includes('-')?raw.split('-').pop():raw; return last.replace(/^0+(?=\d)/,'').toLowerCase(); }
+function isDropEvent(e){ return !!e && /drop/i.test(String(e.type||e.typeLabel||e.eventType||'')); }
+function dropOf(num,part){
+  const exact=S.events.find(e=>normJob(e.job||e.eventNumber)===part);
+  if(exact) return isDropEvent(exact);
+  if(isDropEvent(eventOf(num))) return true;
+  return (S.dropOrders||[]).some(o=>normJob(o.subLabel)===part);
+}
 function labelBase(num,it){
-  const e=eventOf(num);
-  return { job:partLabel(it,num), item:it.item||'', section:it.section||'', event:e.name||'', eventId:e.id||'', day:dayLabel(e) };
+  const job=partLabel(it,num);
+  const e=S.events.find(x=>normJob(x.job||x.eventNumber)===job) || eventOf(num);
+  return { job, drop:dropOf(num,job), item:it.item||'', section:it.section||'', event:e.name||'', eventId:e.id||'', day:dayLabel(e) };
 }
 function labelFrom(b,pan,of){
   const url=SITE+'packing.html?event='+encodeURIComponent(b.eventId||'')+'&job='+encodeURIComponent(b.job)+'&sec='+encodeURIComponent(b.section||'')+'&item='+encodeURIComponent(b.item||'')+'&pan='+pan;
@@ -614,7 +641,7 @@ function renderJobs(){
     const n=j.items.filter(it=>!isDirect(it) && labelsOf(j.num,it)).length, tot=j.items.filter(it=>!isDirect(it)).length;
     return `<button class="card" onclick="openJob(${j.num})">${shapeSvg(j.num,72)}
       <div style="min-width:0"><div class="nm">Job ${j.num} · ${esc(e.name||'—')}</div>
-      <div class="meta"><b>${esc(dayLabel(e))}</b>${e.eventType?' · '+esc(e.eventType):''}</div>
+      <div class="meta"><b>${esc(dayLabel(e))}</b>${e.eventType?' · '+esc(e.eventType):''}${[...new Set(j.items.map(it=>partLabel(it,j.num)))].some(p=>dropOf(j.num,p))?' · <b>▭ DROP OFF</b>':''}</div>
       <div class="meta">${n?'✓ ':'○ '}${n} of ${tot} items labeled</div></div></button>`;
   }).join('')+'</div>';
   body+=mineHtml();
@@ -631,7 +658,7 @@ function renderItems(){
   let html='', lastPart='', lastSec=null;
   const multi=new Set(j.items.map(it=>it.part)).size>1;
   j.items.forEach((it,i)=>{
-    if(multi && it.part!==lastPart){ html+=`<div class="part">${esc(String(it.part).toUpperCase())}</div>`; lastPart=it.part; lastSec=null; }
+    if(multi && it.part!==lastPart){ html+=`<div class="part">${esc(String(it.part).toUpperCase())}${dropOf(j.num,partLabel(it,j.num))?' · ▭ DROP OFF':''}</div>`; lastPart=it.part; lastSec=null; }
     if(it.section!==lastSec){ html+=`<div class="sec">${esc(it.section||'Other')}</div>`; lastSec=it.section; }
     const L=labelsOf(j.num,it), dir=isDirect(it);
     const right = dir ? '<span class="st">DIRECT</span>'
