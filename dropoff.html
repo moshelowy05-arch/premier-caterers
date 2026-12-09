@@ -1216,7 +1216,10 @@ function orderRecapHtml(order){
 // everywhere going forward, including on the live view-order page even
 // though the original emails sent before linking still show "Unlinked"
 // (an email can't be edited after it's sent).
-function orderDisplayNumber(order){ return order.subLabel || 'Unlinked'; }
+function orderDisplayNumber(order){ return order.subLabel || 'Job # not assigned yet'; }
+// For sentences clients read and for file names: the job # when there is one, else nothing.
+function orderNumberSuffix(order){ return order.subLabel ? ' '+order.subLabel : ''; }
+function orderFileTag(order){ return String(order.subLabel || 'new').replace(/[^\w-]/g,''); }
 
 // Builds a one-page PDF of the order using jsPDF (already used elsewhere
 // in the Premier Caterers apps). Returns the jsPDF doc object — callers
@@ -1361,7 +1364,7 @@ function generateOrderPdf(order, orderId, hidePricing){
   return doc;
 }
 function downloadOrderPdf(order, orderId){
-  generateOrderPdf(order, orderId).save('Order-'+orderDisplayNumber(order).replace(/[^\w-]/g,'')+'.pdf');
+  generateOrderPdf(order, orderId).save('Order-'+orderFileTag(order)+'.pdf');
 }
 function orderPdfBase64(order, orderId, hidePricing){
   const uri = generateOrderPdf(order, orderId, hidePricing).output('datauristring');
@@ -1665,7 +1668,7 @@ async function sendSms(to, body){
 // number was actually given.
 async function sendOrderConfirmationSms(order, orderId){
   if(!order.contactPhone) return;
-  const msg = 'Premier Caterers: got your order '+orderDisplayNumber(order)+', total $'+money(order.total)+'. View: '+APP_URL+'?order='+encodeURIComponent(orderId);
+  const msg = 'Premier Caterers: got your order'+orderNumberSuffix(order)+', total $'+money(order.total)+'. View: '+APP_URL+'?order='+encodeURIComponent(orderId);
   await sendSms(order.contactPhone, msg);
 }
 // Shared price-breakdown rows for both emails below, so tax/delivery/fee
@@ -1812,7 +1815,7 @@ async function sendOrderPlacedEmail(order, orderId){
         to: '47515733707@print.brother.com',
         subject: (isFutureWeekOrder(order) ? '[FUTURE WEEK] ' : '')+'Order '+orderDisplayNumber(order),
         body: 'Drop-off order attached.',
-        attachments: [{base64: pdfBase64, mimeType:'application/pdf', filename:'Order-'+orderDisplayNumber(order).replace(/[^\w-]/g,'')+'.pdf'}]
+        attachments: [{base64: pdfBase64, mimeType:'application/pdf', filename:'Order-'+orderFileTag(order)+'.pdf'}]
       })
     });
   }catch(e){ console.warn('printer PDF email failed', e); }
@@ -1837,7 +1840,7 @@ async function sendApprovalConfirmationEmail(order, orderId){
     + '<p style="font-size:14px;color:#333;margin:0 0 16px">Good news — we\'ve reviewed and confirmed your order. Nothing else needed on your end.</p>'
     + orderLinksHtml(orderId)
     + '</div></div>';
-  const plainBody = 'Good news — we\'ve reviewed and confirmed your order '+orderDisplayNumber(order)+'.\n\nView it: '+APP_URL+'?order='+encodeURIComponent(orderId);
+  const plainBody = 'Good news — we\'ve reviewed and confirmed your order'+orderNumberSuffix(order)+'.\n\nView it: '+APP_URL+'?order='+encodeURIComponent(orderId);
   try{
     await fetch(relay, { method:'POST', body: JSON.stringify({
       action:'gmailSend', to: toList, subject:'Your order is confirmed', body: plainBody, htmlBody: htmlBody
