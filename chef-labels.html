@@ -113,8 +113,13 @@ const S = {
   user:null, screen:'login', weekOf:thisWeekOf(), week:null, weekErr:'', events:[], packDocs:{}, loading:true, unsub:null,
   job:null, idx:null, mode:null, add:0,
   size:getSet('size','3x5'), lang:getSet('lang','zpl'), offX:getSet('offX',0), offY:getSet('offY',0),
-  usb:null, usbOut:null, usbState:'none', busy:''
+  usb:null, usbOut:null, usbState:'none', busy:'',
+  // Print queue: phones/laptops send labels; the kitchen tablet (printer plugged in) prints them.
+  station:getSet('station',true), awake:getSet('awake',true), stationSeen:0, stationReady:false,
+  queue:[], qBusy:false, mine:[], wake:null
 };
+// The kitchen tablet prints the queue when it has the printer connected (and the setting is on).
+function isStation(){ return S.station && S.usbState==='ready'; }
 const app = document.getElementById('app');
 
 // ── Small helpers (same as packing.html so keys and weeks match exactly) ──
@@ -140,7 +145,7 @@ firebase.auth().onAuthStateChanged(u=>{
   S.user = ok ? u : null;
   if(!S.user){ S.screen='login'; render(); return; }
   if(S.screen==='login') S.screen='jobs';
-  render(); loadWeek(); usbAuto();
+  render(); loadWeek(); usbAuto(); startQueue();
 });
 function doLogin(ev){
   ev.preventDefault();
@@ -180,17 +185,16 @@ function curJob(){ return S.week && S.week.jobs ? S.week.jobs.find(j=>j.num===S.
 function curItem(){ const j=curJob(); return j ? j.items[S.idx] : null; }
 
 // Save the pan total for an item (one step; creates the packing record if it is new).
-async function saveLabels(num,it,total,note){
-  const id=packId(num), k=itemKey(it);
+async function saveLabels(weekOf,num,it,total,note){
+  const id=weekOf+'_'+num, k=itemKey(it);
   const val={ t:total, item:it.item, section:it.section, part:it.part, by:(S.user&&S.user.email)||'?', at:Date.now(), last:note };
-  const loc=S.packDocs[id] || (S.packDocs[id]={ weekOf:S.weekOf, job:num, items:{} });
-  loc.labels=loc.labels||{}; loc.labels[k]=val;
+  if(weekOf===S.weekOf){ const loc=S.packDocs[id] || (S.packDocs[id]={ weekOf, job:num, items:{} }); loc.labels=loc.labels||{}; loc.labels[k]=val; }
   const ref=db.collection('packing').doc(id);
   const upd={}; upd['labels.'+k]=val; upd.updatedAt=Date.now();
   try{ await ref.update(upd); }
   catch(e){
     if(e && e.code==='not-found'){
-      try{ await ref.set({ weekOf:S.weekOf, job:num, createdAt:Date.now(), updatedAt:Date.now(), items:{}, labels:{[k]:val} }); return true; }catch(e2){ e=e2; }
+      try{ await ref.set({ weekOf, job:num, createdAt:Date.now(), updatedAt:Date.now(), items:{}, labels:{[k]:val} }); return true; }catch(e2){ e=e2; }
     }
     console.error(e); toast('✕ Printed, but the pan count was not saved. Check the Wi-Fi. / No se guardó.',true); return false;
   }
@@ -215,6 +219,7 @@ async function usbOpen(dev){
   await dev.claimInterface(found.itf);
   try{ if(found.alt) await dev.selectAlternateInterface(found.itf,found.alt); }catch(e){}
   S.usb=dev; S.usbOut=found.ep; S.usbState='ready';
+  onPrinterReady();
 }
 async function usbAuto(){
   if(!usbSupported()) { S.usbState='none'; return; }
@@ -236,7 +241,7 @@ async function usbPick(){
   }
 }
 if(usbSupported()){
-  navigator.usb.addEventListener('disconnect',ev=>{ if(S.usb && ev.device===S.usb){ S.usb=null; S.usbOut=null; S.usbState='lost'; render(); toast('✕ Printer unplugged · Impresora desconectada',true); } });
+  navigator.usb.addEventListener('disconnect',ev=>{ if(S.usb && ev.device===S.usb){ S.usb=null; S.usbOut=null; S.usbState='lost'; beat(); letSleep(); render(); toast('✕ Printer unplugged · Impresora desconectada',true); } });
   navigator.usb.addEventListener('connect',ev=>{ usbOpen(ev.device).then(()=>{ render(); toast('✓ Printer connected · Impresora conectada'); }).catch(e=>console.warn(e)); });
 }
 async function usbSend(bytes){
@@ -410,45 +415,134 @@ function tsplFor(c,sizeKey){
   return all;
 }
 
-function labelData(num,it,pan,of){
-  const e=eventOf(num), job=partLabel(it,num);
-  const url=SITE+'packing.html?event='+encodeURIComponent(e.id||'')+'&job='+encodeURIComponent(job)+'&sec='+encodeURIComponent(it.section||'')+'&item='+encodeURIComponent(it.item||'')+'&pan='+pan;
-  return { job, item:it.item, section:it.section, event:e.name||'', day:dayLabel(e), pan, of, url };
+// Everything the label needs except the pan number (also what a phone sends to the kitchen queue).
+function labelBase(num,it){
+  const e=eventOf(num);
+  return { job:partLabel(it,num), item:it.item||'', section:it.section||'', event:e.name||'', eventId:e.id||'', day:dayLabel(e) };
 }
+function labelFrom(b,pan,of){
+  const url=SITE+'packing.html?event='+encodeURIComponent(b.eventId||'')+'&job='+encodeURIComponent(b.job)+'&sec='+encodeURIComponent(b.section||'')+'&item='+encodeURIComponent(b.item||'')+'&pan='+pan;
+  return Object.assign({},b,{ pan, of, url });
+}
+function labelData(num,it,pan,of){ return labelFrom(labelBase(num,it),pan,of); }
 
-// Print a list of pan numbers for one item. Returns true when everything went to the printer.
-async function printPans(num,it,pans,of){
-  if(!usbSupported()) return printBox(num,it,pans,of);
-  if(!S.usb && !(await usbPick())) return false;
+// Print a list of pan numbers on the printer plugged into THIS device. Returns true when all went out.
+async function printPans(base,pans,of,quiet){
+  if(!S.usb){ if(quiet) throw new Error('Printer not connected'); if(!(await usbPick())) return false; }
   try{
     for(let i=0;i<pans.length;i++){
-      setBusy('🖨 Printing '+(i+1)+' of '+pans.length+'…<br><span style="font-size:20px;font-weight:600">Imprimiendo…</span>');
-      const c=drawLabel(labelData(num,it,pans[i],of),S.size);
+      if(!quiet) setBusy('🖨 Printing '+(i+1)+' of '+pans.length+'…<br><span style="font-size:20px;font-weight:600">Imprimiendo…</span>');
+      const c=drawLabel(labelFrom(base,pans[i],of),S.size);
       await usbSend(S.lang==='tspl'?tsplFor(c,S.size):zplFor(c));
     }
-    setBusy(''); return true;
+    if(!quiet) setBusy(''); return true;
   }catch(e){
-    setBusy(''); console.error(e);
-    if(String(e.message)!=='No printer') toast('✕ Did not print: '+(e.message||e)+' · Check the printer cable and labels.',true);
+    if(!quiet) setBusy(''); console.error(e);
+    if(!quiet && String(e.message)!=='No printer') toast('✕ Did not print: '+(e.message||e)+' · Check the printer cable and labels.',true);
+    if(quiet) throw e;
     return false;
   }
 }
-// Backup for a computer or iPad: the normal print box, one label per page.
-function printBox(num,it,pans,of){
-  const sz=SIZES[S.size]||SIZES['3x5'];
-  const imgs=pans.map(p=>drawLabel(labelData(num,it,p,of),S.size).toDataURL('image/png'));
-  const w=window.open('','_blank'); if(!w){ toast('✕ Allow pop-ups to print',true); return false; }
-  w.document.write('<!DOCTYPE html><html><head><title>Pan labels</title><style>@page{size:'+sz.w+'in '+sz.h+'in;margin:0}body{margin:0}img{display:block;width:'+sz.w+'in;height:'+sz.h+'in;page-break-after:always}img:last-child{page-break-after:auto}</style></head><body>'+imgs.map(s=>'<img src="'+s+'">').join('')+'</body></html>');
-  w.document.close(); w.focus(); setTimeout(()=>w.print(),400);
-  return true;
+// ============================================================
+// Print queue
+// Phones and laptops can't reach the printer (it is plugged into the kitchen
+// tablet). They save a "print job" in the packing collection; the kitchen
+// tablet sees it within a second or two, prints it and marks it ✓ printed.
+//   packing/<auto id>       = { kind:'printJob', status:'waiting'|'printing'|'done'|'error'|'expired', ... }
+//   packing/_printStation   = { seenAt, ready }  ← the kitchen tablet's "I'm on" signal, once a minute
+// These records have no weekOf, so the packing app never sees them.
+// ============================================================
+const QMAX_AGE=12*3600*1000;   // a job not printed within 12 hours is dropped (never prints stale labels)
+let qUnsub=null, mineUnsub=null, stUnsub=null, beatT=null;
+function startQueue(){
+  if(qUnsub) return;
+  const me=(S.user&&S.user.email)||'';
+  qUnsub=db.collection('packing').where('kind','==','printJob').where('status','==','waiting').onSnapshot(snap=>{
+    S.queue=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+    runQueue();
+  },e=>console.warn('queue',e));
+  mineUnsub=db.collection('packing').where('kind','==','printJob').where('from','==',me).onSnapshot(snap=>{
+    const old={}; S.mine.forEach(j=>{ old[j.id]=j.status; });
+    S.mine=snap.docs.map(d=>({id:d.id,...d.data()})).filter(j=>Date.now()-(j.createdAt||0)<QMAX_AGE).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+    S.mine.forEach(j=>{
+      if(!old[j.id] || old[j.id]===j.status || j.station===me) return;
+      if(j.status==='done') toast('✓ Printed in the kitchen: '+j.base.item+' ('+j.pans.length+')');
+      if(j.status==='error') toast('✕ Kitchen printer problem: '+(j.error||'')+' — '+j.base.item,true);
+    });
+    if(S.screen==='jobs') render();
+  },e=>console.warn('mine',e));
+  stUnsub=db.collection('packing').doc('_printStation').onSnapshot(d=>{
+    const x=d.exists?d.data():{}; S.stationSeen=x.seenAt||0; S.stationReady=!!x.ready; updatePrnBtn();
+  },e=>console.warn('station',e));
+  if(!beatT) beatT=setInterval(()=>{ beat(); updatePrnBtn(); },60000);
 }
+function kitchenOnline(){ return S.stationReady && Date.now()-S.stationSeen<150000; }
+// The kitchen tablet says "I'm on" once a minute while it has the printer (and "off" when it is unplugged).
+function beat(){
+  if(!S.user || !S.station) return;
+  const ready=S.usbState==='ready';
+  if(!ready && !S.wasStation) return;
+  S.wasStation=ready;
+  db.collection('packing').doc('_printStation').set({ seenAt:Date.now(), ready, by:S.user.email||'' }).catch(e=>console.warn('beat',e));
+}
+function onPrinterReady(){ beat(); keepAwake(); runQueue(); }
+// Print waiting jobs one at a time. Each is claimed first so two tablets never print the same job.
+async function runQueue(){
+  if(!isStation() || S.qBusy || !S.queue.length) return;
+  S.qBusy=true;
+  try{
+    while(isStation() && S.queue.length){
+      const job=S.queue.shift();
+      const ref=db.collection('packing').doc(job.id);
+      if(Date.now()-(job.createdAt||0)>QMAX_AGE){ await ref.update({status:'expired'}).catch(()=>{}); continue; }
+      let mine=false;
+      try{
+        await db.runTransaction(async tx=>{ const d=await tx.get(ref); mine=false;
+          if(d.exists && d.data().status==='waiting'){ tx.update(ref,{status:'printing',station:S.user.email||'',startedAt:Date.now()}); mine=true; } });
+      }catch(e){ console.warn('claim',e); mine=false; }
+      if(!mine) continue;
+      try{
+        toast('🖨 Printing labels sent by '+String(job.from||'').split('@')[0]+': '+job.base.item);
+        await printPans(job.base,job.pans,job.of,true);
+        await ref.update({status:'done',printedAt:Date.now()});
+        await saveLabels(job.weekOf,job.num,job.it,job.total,(job.note||'')+' · sent by '+(job.from||''));
+      }catch(e){
+        await ref.update({status:'error',error:String(e.message||e)}).catch(()=>{});
+        toast('✕ Could not print labels sent by '+String(job.from||'').split('@')[0]+': '+(e.message||e),true);
+      }
+    }
+  }finally{ S.qBusy=false; }
+  if(S.screen==='jobs'||S.screen==='items') render();
+}
+// A phone or laptop sends labels to the kitchen tablet.
+async function sendToKitchen(num,it,pans,of,total,note){
+  const job={ kind:'printJob', status:'waiting', weekOf:S.weekOf, num, it:{part:it.part,section:it.section,item:it.item},
+    base:labelBase(num,it), pans, of, total, note, from:(S.user&&S.user.email)||'', createdAt:Date.now() };
+  try{ await db.collection('packing').add(job); return true; }
+  catch(e){ console.error(e); toast('✕ Not sent. Check the Wi-Fi. / No se envió.',true); return false; }
+}
+// Keep the kitchen tablet's screen on while it is the printer (Chrome's screen "wake lock").
+async function keepAwake(){
+  if(!S.awake || !isStation() || !('wakeLock' in navigator) || document.visibilityState!=='visible') return;
+  try{ if(!S.wake){ S.wake=await navigator.wakeLock.request('screen'); S.wake.addEventListener('release',()=>{ S.wake=null; }); } }catch(e){ console.warn('wake',e); }
+}
+function letSleep(){ if(S.wake){ S.wake.release().catch(()=>{}); S.wake=null; } }
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'){ keepAwake(); runQueue(); } });
 
 // ============================================================
 // Screens
 // ============================================================
 function prnBtn(){
-  const st = !usbSupported() ? ['bad','○ No USB here'] : S.usbState==='ready' ? ['ok','✓ Printer ready'] : ['bad','✕ No printer — tap'];
-  return `<button class="prn ${st[0]}" onclick="${S.usbState==='ready'?"openSettings()":"usbPick()"}">${st[1]}</button>`;
+  const st = S.usbState==='ready' ? ['ok','✓ Printer ready'] : kitchenOnline() ? ['ok','✓ Kitchen printer on'] : ['bad','✕ Kitchen printer off'];
+  return `<button id="prnbtn" class="prn ${st[0]}" onclick="openSettings()">${st[1]}</button>`;
+}
+function updatePrnBtn(){ const el=document.getElementById('prnbtn'); if(el) el.outerHTML=prnBtn(); }
+function mineHtml(){
+  if(!S.mine.length) return '';
+  const sym={ waiting:'● Waiting', printing:'● Printing', done:'✓ Printed', error:'✕ Problem', expired:'○ Dropped (too old)' };
+  return `<div class="set" style="max-width:none;margin-top:18px"><h3>Sent to the kitchen printer · today</h3>`+
+    S.mine.slice(0,12).map(j=>`<p style="margin:6px 0;color:var(--ink)"><b>${esc(sym[j.status]||j.status)}</b> · Job ${esc(j.base.job)} · ${esc(j.base.item)} · ${j.pans.length} label${j.pans.length===1?'':'s'}${j.status==='error'&&j.error?' — '+esc(j.error):''}</p>`).join('')+
+    (!kitchenOnline()?'<p style="margin-top:8px">The kitchen tablet is off or the printer is unplugged. Waiting labels print as soon as it is back on.</p>':'')+'</div>';
 }
 function render(){
   if(S.screen==='login') return renderLogin();
@@ -485,6 +579,7 @@ function renderJobs(){
       <div class="meta"><b>${esc(dayLabel(e))}</b>${e.eventType?' · '+esc(e.eventType):''}</div>
       <div class="meta">${n?'✓ ':'○ '}${n} of ${tot} items labeled</div></div></button>`;
   }).join('')+'</div>';
+  body+=mineHtml();
   app.innerHTML=`<div class="top"><div><h1>Pan Labels · ${esc(weLabel(S.weekOf))}</h1><div class="sub">Tap the job · Toca el trabajo</div></div>
     <button class="pill" onclick="S.weekOf=shiftWeek(S.weekOf,-1);loadWeek()" aria-label="Previous week">‹ Week</button>
     <button class="pill" onclick="S.weekOf=shiftWeek(S.weekOf,1);loadWeek()" aria-label="Next week">Week ›</button>
@@ -519,7 +614,9 @@ function renderPans(){
     const from=S.add?t+1:1, of=S.add?t+S.add:S.newT, n=of-from+1;
     body=`<div class="bigq">${S.add?'Add '+n+' pan'+(n===1?'':'s')+' → '+of+' total':''+of+' pan'+(of===1?'':'s')}<small>${S.add?'Agregar bandejas':'Bandejas'}</small></div>
       <div class="prev">${previewImg(j.num,it,from,of)}</div>
-      <div class="act"><button class="go" onclick="doPrint()">🖨 PRINT ${n} LABEL${n===1?'':'S'}<small>Imprimir ${n} etiqueta${n===1?'':'s'}</small></button>
+      <div class="act">${S.usbState==='ready'
+        ? `<button class="go" onclick="doPrint()">🖨 PRINT ${n} LABEL${n===1?'':'S'}<small>Imprimir ${n} etiqueta${n===1?'':'s'}</small></button>`
+        : `<button class="go" onclick="doPrint()">📨 SEND ${n} LABEL${n===1?'':'S'} TO THE KITCHEN PRINTER<small>${kitchenOnline()?'✓ The kitchen printer is on':'✕ The kitchen printer is off — they will print when it is back on'}</small></button>`}
       <button onclick="S.mode=${S.add?"'add'":'null'};render()">‹ Change number<small>Cambiar el número</small></button></div>`;
   } else if(S.mode==='add'){
     body=`<div class="bigq">How many NEW pans?<small>¿Cuántas bandejas NUEVAS?</small></div>${padHtml('pickAdd')}
@@ -547,18 +644,30 @@ async function doPrint(){
   const L=labelsOf(j.num,it), t=L?L.t:0;
   const from=S.add?t+1:1, of=S.add?t+S.add:S.newT;
   const pans=[]; for(let p=from;p<=of;p++) pans.push(p);
-  const ok=await printPans(j.num,it,pans,of);
-  if(!ok) return;
-  await saveLabels(j.num,it,of,S.add?('added '+S.add):'printed '+of);
-  toast('✓ '+pans.length+' label'+(pans.length===1?'':'s')+' printed · Stick one on each pan');
+  const note=S.add?('added '+S.add):'printed '+of;
+  if(S.usbState==='ready'){
+    const ok=await printPans(labelBase(j.num,it),pans,of);
+    if(!ok) return;
+    await saveLabels(S.weekOf,j.num,it,of,note);
+    toast('✓ '+pans.length+' label'+(pans.length===1?'':'s')+' printed · Stick one on each pan');
+  } else {
+    const ok=await sendToKitchen(j.num,it,pans,of,of,note);
+    if(!ok) return;
+    toast('📨 Sent to the kitchen printer'+(kitchenOnline()?'':' — it will print when the kitchen tablet is back on'));
+  }
   S.mode=null; S.add=0; S.screen='items'; render();
 }
 async function reprint(n){
   const j=curJob(), it=curItem(); const L=labelsOf(j.num,it); if(!L) return;
-  const ok=await printPans(j.num,it,[n],L.t);
-  if(!ok) return;
-  saveLabels(j.num,it,L.t,'reprinted pan '+n);
-  toast('✓ Pan '+n+' of '+L.t+' printed again');
+  if(S.usbState==='ready'){
+    const ok=await printPans(labelBase(j.num,it),[n],L.t);
+    if(!ok) return;
+    saveLabels(S.weekOf,j.num,it,L.t,'reprinted pan '+n);
+    toast('✓ Pan '+n+' of '+L.t+' printed again');
+  } else {
+    if(!(await sendToKitchen(j.num,it,[n],L.t,L.t,'reprinted pan '+n))) return;
+    toast('📨 Pan '+n+' sent to the kitchen printer');
+  }
   S.mode=null; S.screen='items'; render();
 }
 
@@ -581,9 +690,14 @@ function renderSettings(){
   app.innerHTML=`<div class="top"><button class="back" onclick="S.screen=S.prevScreen||'jobs';render()">‹ Back</button><div><h1>Settings</h1><div class="sub">For the manager · this tablet only</div></div></div>
   <div class="wrap">
     <div class="set"><h3>1 · Printer</h3>
-      <p>${!usbSupported()?'✕ This browser cannot reach a USB printer. Open this page in <b>Chrome</b> on the Samsung tablet.':S.usbState==='ready'?'✓ Connected: <b>'+esc(dev)+'</b>':'✕ Not connected. Plug the printer into the tablet, turn it on, then tap Connect and pick it from the list.'}</p>
+      <p>${!usbSupported()?'○ This device does not plug into the printer. That is fine — your labels go to the kitchen printer (the Samsung tablet).':S.usbState==='ready'?'✓ Connected: <b>'+esc(dev)+'</b>':'✕ Not connected. Plug the printer into the tablet, turn it on, then tap Connect and pick it from the list.'}</p>
       <button class="sbtn go" onclick="usbPick()">${S.usbState==='ready'?'Pick a different printer':'Connect printer'}</button>
       <button class="sbtn" onclick="testPrint()">Print a test label</button></div>
+    <div class="set"><h3>Kitchen print station</h3>
+      <p>The tablet with the printer plugged in prints labels sent from phones and laptops. ${isStation()?'✓ This tablet is printing the queue.':kitchenOnline()?'✓ The kitchen printer is on.':'✕ The kitchen printer is off (tablet asleep, page closed, or printer unplugged).'}</p>
+      <button class="opt ${S.station?'on':''}" onclick="setOpt('station',!S.station);beat()">${S.station?'✓ ':'○ '}Print labels sent from other devices</button>
+      <button class="opt ${S.awake?'on':''}" onclick="setOpt('awake',!S.awake);S.awake?keepAwake():letSleep()">${S.awake?'✓ ':'○ '}Keep the screen on</button>
+      <p style="margin-top:6px">Keep this page open on the kitchen tablet. "Keep the screen on" only works while this page is showing.</p></div>
     <div class="set"><h3>2 · Label size</h3><p>Must match the roll in the printer.</p>
       ${Object.keys(SIZES).map(k=>`<button class="opt ${S.size===k?'on':''}" onclick="setOpt('size','${k}')">${S.size===k?'✓ ':''}${SIZES[k].name}</button>`).join('')}</div>
     <div class="set"><h3>3 · Printer language</h3><p>Leave on ZPL. Only switch to TSPL if the test label comes out as gibberish or nothing prints.</p>
