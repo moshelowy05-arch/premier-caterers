@@ -130,6 +130,10 @@ a{color:var(--maroon);text-decoration:none}
 .card.in-cart{border:1.5px solid var(--maroon)}
 .stepper.on{background:var(--maroon-tint)}
 .stepper.on .n{font-weight:700}
+.eo-menu-banner{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:#FFF6CC;border:2px dashed #8a6d00;border-radius:10px;padding:12px 16px;margin-bottom:14px;color:#4a3a00}
+.eo-menu-sub{font-size:12.5px;margin-top:2px}
+.cp-extra-head{font-size:12px;font-weight:600;color:var(--text2);margin:12px 0 4px}
+.cp-extra{font-size:13px;color:var(--text2);padding:2px 0}
 .cartbar-view{display:none}
 .cart-sheet-backdrop{display:none}
 @media (min-width:1001px){ #view-order .cartbar{display:none !important} }
@@ -275,6 +279,7 @@ a{color:var(--maroon);text-decoration:none}
 
   <!-- ============ ORDER BUILDER ============ -->
   <div class="view" id="view-order">
+   <div id="eoMenuBanner"></div>
    <div id="igSummaryStrip"></div>
    <div class="order-layout">
    <div class="order-main">
@@ -290,7 +295,7 @@ a{color:var(--maroon);text-decoration:none}
       <div class="cartbar-right">
         <div class="total mono" id="cartTotal">$0.00</div>
         <button class="btn btn-ghost cartbar-view" type="button" onclick="openCartSheet()">View order</button>
-        <button class="btn btn-pri" onclick="goCheckout()">Continue to delivery details</button>
+        <button class="btn btn-pri" id="cartBarGo" onclick="eoMenuMode?eoMenuDone():goCheckout()">Continue to delivery details</button>
       </div>
     </div>
     <div class="center-note">Ordered from us before? <a href="#" onclick="showView('myorders');return false">Look up a past order</a></div>
@@ -432,10 +437,7 @@ a{color:var(--maroon);text-decoration:none}
     <div class="section">
       <div class="section-title">Items</div>
       <div id="eoItemsList" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px"></div>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <select id="eoAddItemSelect" style="flex:1;min-width:200px;padding:9px 11px;border:1px solid var(--border);border-radius:9px"></select>
-        <button class="btn btn-ghost btn-sm" onclick="eoAddItem()">+ Add item</button>
-      </div>
+      <button class="btn btn-pri" type="button" onclick="eoOpenMenu()" style="width:100%;justify-content:center;padding:12px;font-size:15px"><i class="ti ti-layout-grid"></i> Add or change items on the menu</button>
     </div>
     <div class="section" id="eoJobSection">
       <div class="section-title">Job #</div>
@@ -709,6 +711,12 @@ let cartOrder = [];
 // Info gate: true once the up-front details have been taken (or a past
 // order / draft supplied them), which is what unlocks the menu.
 let infoCaptured = false;
+// Edit-items-on-the-menu mode (see EDIT ITEMS ON THE MENU below).
+let eoMenuMode = false;
+let eoMenuStash = null;     // the regular cart state, put back on exit
+let eoMenuExtras = [];      // order lines that can't be shown on the menu
+let eoMenuPrices = {};      // cart key -> price already on the order
+let eoMenuLabel = '';
 
 /* ---------- small utilities ---------- */
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
@@ -733,7 +741,10 @@ function showView(v){
   }
   // The menu is behind the info gate — anyone heading there before the
   // details are in lands on the gate instead.
-  if(v==='order' && !infoCaptured) v = 'intro';
+  if(v==='order' && !infoCaptured && !eoMenuMode) v = 'intro';
+  // Leaving the menu while editing an order (top bar, back link) without
+  // pressing Done throws the menu changes away and puts the client cart back.
+  if(eoMenuMode && v!=='order') eoMenuExit();
   document.querySelectorAll('.view').forEach(el=>el.classList.remove('active'));
   const el = document.getElementById('view-'+v);
   if(el) el.classList.add('active');
@@ -741,7 +752,7 @@ function showView(v){
   window.scrollTo(0,0);
   closeMobileMenu();
   if(v==='intro') renderIntroView();
-  if(v==='order'){ renderItemGrid(); renderInfoSummary(); }
+  if(v==='order'){ renderItemGrid(); renderInfoSummary(); renderEoMenuBanner(); }
   if(v==='checkout'){
     renderPaymentChoices(); coRenderEmailsList(); renderCheckoutRecap();
     document.getElementById('coStaffLinkArea').style.display = isStaff ? '' : 'none';
@@ -984,8 +995,9 @@ function renderCartPanel(){
   keys.forEach((key, kIdx)=>{
     const [itemId, sizeIdxStr] = key.split('::');
     const item = catalog.find(x=>x.id===itemId); if(!item) return;
-    const sz = (item.sizes||[])[parseInt(sizeIdxStr,10)]; if(!sz) return;
+    let sz = (item.sizes||[])[parseInt(sizeIdxStr,10)]; if(!sz) return;
     const qty = cart[key];
+    sz = Object.assign({}, sz, {price: eoLinePrice(key, sz.price)});
     const changed = key===cpLastChanged;
     const note = itemNotes[itemId];
     const safeName = esc(item.name);
@@ -1014,13 +1026,21 @@ function renderCartPanel(){
   });
   const prevScroll = (el.querySelector('.cp-body')||{}).scrollTop || 0;
   if(!body) body = `<div class="cp-empty">Your order is empty.<br>Add items from the menu.</div>`;
-  el.innerHTML = `<div class="cp-head"><div><div class="cp-title">Your order</div><div class="cp-count">${n===0?'No items yet':(n+' item'+(n===1?'':'s'))}</div></div>
+  const extrasHtml = (eoMenuMode && eoMenuExtras.length)
+    ? `<div class="cp-extra-head">Also on this order (not on the menu, kept as is)</div>` + eoMenuExtras.map(l=>`<div class="cp-extra">${l.qty}&times; ${esc(l.itemName)}${l.sizeLabel?' ('+esc(l.sizeLabel)+')':''}</div>`).join('')
+    : '';
+  if(eoMenuMode && !keys.length) body = `<div class="cp-empty">No menu items on this order.<br>Add items from the menu.</div>`;
+  body += extrasHtml;
+  const goBtn = eoMenuMode
+    ? `<button class="btn btn-pri" style="width:100%;justify-content:center" onclick="closeCartSheet();eoMenuDone()"><i class="ti ti-check"></i> Done, back to the order</button>`
+    : `<button class="btn btn-pri" style="width:100%;justify-content:center" onclick="closeCartSheet();goCheckout()" ${n===0?'disabled':''}>Continue to delivery details</button>`;
+  el.innerHTML = `<div class="cp-head"><div><div class="cp-title">${eoMenuMode?(eoMenuLabel?'Order '+esc(eoMenuLabel):'This order'):'Your order'}</div><div class="cp-count">${n===0?'No items yet':(n+' item'+(n===1?'':'s'))}</div></div>
       <button type="button" class="cp-close" onclick="closeCartSheet()" aria-label="Close">&times;</button></div>
     <div class="cp-body">${body}</div>
     <div class="cp-foot">
       <div class="cp-sub"><span>Subtotal</span><span class="mono">$${money(cartTotal())}</span></div>
       <div class="cp-fine">Delivery, tax and fees are added at checkout.</div>
-      <button class="btn btn-pri" style="width:100%;justify-content:center" onclick="closeCartSheet();goCheckout()" ${n===0?'disabled':''}>Continue to delivery details</button>
+      ${goBtn}
     </div>`;
   const nb = el.querySelector('.cp-body'); if(nb) nb.scrollTop = prevScroll;
 }
@@ -1085,7 +1105,7 @@ function cartLines(){
     const qty = cart[key]; if(!qty) return;
     const item = catalog.find(x=>x.id===itemId); if(!item) return;
     const sz = item.sizes[parseInt(sizeIdxStr,10)]; if(!sz) return;
-    lines.push({ itemId, itemName:item.name, sizeLabel:sz.label, price:sz.price, qty, note:itemNotes[itemId]||'' });
+    lines.push({ itemId, itemName:item.name, sizeLabel:sz.label, price:eoLinePrice(key, sz.price), qty, note:itemNotes[itemId]||'' });
   });
   return lines;
 }
@@ -1097,6 +1117,9 @@ function updateCartBar(){
   bar.style.display = n>0 ? 'flex' : 'none';
   document.getElementById('cartCount').textContent = n===0 ? 'Your order is empty' : (n+' item'+(n===1?'':'s')+' in your order');
   document.getElementById('cartTotal').textContent = '$'+money(cartTotal());
+  const goB = document.getElementById('cartBarGo');
+  if(goB) goB.textContent = eoMenuMode ? 'Done, back to the order' : 'Continue to delivery details';
+  if(eoMenuMode) bar.style.display = 'flex';
   renderCartPanel();
 }
 
@@ -1447,10 +1470,12 @@ function renderCheckoutRecap(){
    nothing gets missed — see the companion .gs addition.
    ===================================================================== */
 function scheduleDraftSave(){
+  if(eoMenuMode) return;
   clearTimeout(draftSaveTimer);
   draftSaveTimer = setTimeout(saveDraftNow, 1200);
 }
 async function saveDraftNow(){
+  if(eoMenuMode) return;
   const lines = cartLines();
   // An order with the details in but no items yet is exactly the one
   // worth saving — that's the person who walked away at the menu.
@@ -2900,6 +2925,7 @@ async function openEditOrder(orderId){
 }
 function eoPopulateAddItemSelect(){
   const sel = document.getElementById('eoAddItemSelect');
+  if(!sel) return;
   const opts = [];
   catalog.forEach(it=>{
     (it.sizes||[]).forEach((sz,idx)=>{
@@ -2919,6 +2945,86 @@ function eoAddItem(){
   eoLines.push({itemId, itemName:item.name, sizeLabel:sz.label, price:sz.price, qty:1, note:''});
   renderEditOrderItems();
   renderEditOrderTotals();
+}
+/* =====================================================================
+   EDIT ITEMS ON THE MENU — "Add or change items on the menu" on the
+   Edit order screen opens the same menu used to place the order, with
+   that order's items already in the order panel. Done puts the panel's
+   items back onto the Edit order screen (still unsaved until Save).
+   Prices and notes already set on the order are kept; lines that aren't
+   on the menu any more are left untouched on the order. The client's
+   own cart/draft is set aside meanwhile and put back afterwards.
+   ===================================================================== */
+function eoLinePrice(key, catalogPrice){
+  return (eoMenuMode && Object.prototype.hasOwnProperty.call(eoMenuPrices, key)) ? eoMenuPrices[key] : catalogPrice;
+}
+function eoKeyForLine(l){
+  const item = catalog.find(x=>x.id===l.itemId); if(!item) return null;
+  const idx = (item.sizes||[]).findIndex(sz=> String(sz.label)===String(l.sizeLabel||''));
+  return idx<0 ? null : cartKey(item.id, idx);
+}
+function eoOpenMenu(){
+  if(!catLoaded){ alert('The menu is still loading. Try again in a moment.'); return; }
+  eoMenuStash = {
+    cart, cartOrder, itemNotes, noteOpen, searchQuery, activeCat, hasChosenCategory,
+    q: (document.getElementById('menuFilterQ')||{}).value || ''
+  };
+  cart = {}; cartOrder = []; itemNotes = {}; noteOpen = {};
+  eoMenuExtras = []; eoMenuPrices = {};
+  eoLines.forEach((l,i)=>{
+    const key = eoKeyForLine(l);
+    if(!key || cart[key]){ eoMenuExtras.push(Object.assign({}, l, {_pos:i})); return; }   // not on the menu, or a second line of the same item
+    cart[key] = Math.max(1, parseInt(l.qty,10)||1);
+    cartOrder.push(key);
+    eoMenuPrices[key] = (parseFloat(l.price)||0);
+    if(l.note){ itemNotes[l.itemId] = l.note; noteOpen[l.itemId] = true; }
+  });
+  searchQuery = ''; activeCat = null;
+  const q = document.getElementById('menuFilterQ'); if(q) q.value = '';
+  eoMenuLabel = (eoCurrentOrder && eoCurrentOrder.jobNumber) ? ('#'+eoCurrentOrder.jobNumber) : '';
+  eoMenuMode = true;
+  showView('order');
+}
+function eoMenuExit(){
+  if(!eoMenuMode) return;
+  eoMenuMode = false;
+  const st = eoMenuStash || {};
+  cart = st.cart||{}; cartOrder = st.cartOrder||[]; itemNotes = st.itemNotes||{}; noteOpen = st.noteOpen||{};
+  searchQuery = st.searchQuery||''; activeCat = st.activeCat||null; hasChosenCategory = !!st.hasChosenCategory;
+  const q = document.getElementById('menuFilterQ'); if(q) q.value = st.q||'';
+  eoMenuStash = null; eoMenuExtras = []; eoMenuPrices = {};
+  closeCartSheet();
+  renderEoMenuBanner();
+  updateCartBar();
+}
+function eoMenuDone(){
+  const lines = cartLines();      // menu items in panel order, with the order's own prices
+  const extras = eoMenuExtras.slice();
+  eoMenuExit();
+  // Lines kept off the menu go back to the spot they had on the order.
+  extras.forEach(l=>{ const pos = Math.min(l._pos, lines.length); const c = Object.assign({}, l); delete c._pos; lines.splice(pos, 0, c); });
+  eoLines = lines;
+  showView('editOrder');
+  renderEditOrderItems();
+  renderEditOrderTotals();
+  showToast('Items updated. Press Save to keep the changes.');
+}
+function eoMenuCancel(){
+  eoMenuExit();
+  showView('editOrder');
+}
+function renderEoMenuBanner(){
+  const el = document.getElementById('eoMenuBanner'); if(!el) return;
+  const strip = document.getElementById('igSummaryStrip');
+  if(!eoMenuMode){ el.innerHTML = ''; if(strip) strip.style.display = ''; return; }
+  if(strip) strip.style.display = 'none';
+  el.innerHTML = `<div class="eo-menu-banner">
+    <div><i class="ti ti-pencil"></i> <b>Editing items on ${eoMenuLabel?'order '+esc(eoMenuLabel):'this order'}</b><div class="eo-menu-sub">Change anything here, then press Done. Nothing is saved until you press Save on the order.</div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btn-ghost btn-sm" type="button" onclick="eoMenuCancel()">Cancel</button>
+      <button class="btn btn-pri btn-sm" type="button" onclick="eoMenuDone()"><i class="ti ti-check"></i> Done, back to the order</button>
+    </div>
+  </div>`;
 }
 function eoStepQty(idx, delta){
   eoLines[idx].qty = Math.max(1, (eoLines[idx].qty||1) + delta);
