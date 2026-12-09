@@ -397,7 +397,7 @@ function drawLabel(L,sizeKey){
     if(L.day){ const f=oneLine(ctx,L.day,tw,34,22,'700'); ctx.font='700 '+f.fs+'px Arial'; ctx.fillText(f.text,tx,y+f.fs); }
     // station (section) above the item name, then the item
     let iy=m+shS+Math.round(0.08*DPI); const iw=rx-Math.round(0.12*DPI)-m;
-    if(L.section){ const s=oneLine(ctx,String(L.section).toUpperCase(),iw,46,26,'800'); ctx.font='800 '+s.fs+'px Arial'; ctx.fillText(s.text,m,iy+s.fs); iy+=s.fs+8; }
+    if(L.section && !L.drop){ const s=oneLine(ctx,String(L.section).toUpperCase(),iw,46,26,'800'); ctx.font='800 '+s.fs+'px Arial'; ctx.fillText(s.text,m,iy+s.fs); iy+=s.fs+8; }
     const boxTop=H-m-(66+26)-10;
     const fit=fitBox(ctx,L.item,iw,boxTop-iy,3,56,22,'900');
     ctx.font='900 '+fit.fs+'px Arial';
@@ -428,7 +428,7 @@ function drawLabel(L,sizeKey){
     if(L.day){ f=oneLine(ctx,L.day,fw,32,22,'700'); ctx.font='700 '+f.fs+'px Arial'; ctx.fillText(f.text,m,y+f.fs); y+=f.fs+14; } else y+=8;
     ctx.fillRect(m,y,fw,5); y+=18;
     // station (section) above the item name, then the item
-    if(L.section){ const s=oneLine(ctx,String(L.section).toUpperCase(),fw,54,30,'800'); ctx.font='800 '+s.fs+'px Arial'; ctx.fillText(s.text,m,y+s.fs); y+=s.fs+12; }
+    if(L.section && !L.drop){ const s=oneLine(ctx,String(L.section).toUpperCase(),fw,54,30,'800'); ctx.font='800 '+s.fs+'px Arial'; ctx.fillText(s.text,m,y+s.fs); y+=s.fs+12; }
     const boxTop=H-m-Math.round(0.78*DPI)-14;
     const fit=fitBox(ctx,L.item,fw,boxTop-y,4,70,26,'900'); ctx.font='900 '+fit.fs+'px Arial';
     y=drawLines(ctx,fit,m,y,1.08);
