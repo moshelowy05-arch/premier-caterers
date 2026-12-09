@@ -329,6 +329,12 @@ function fitText(ctx,text,maxW,maxLines,big,small,weight){
   if(lines.length>maxLines){ let l=out[maxLines-1]; while(l.length>1 && ctx.measureText(l+'…').width>maxW) l=l.slice(0,-1); out[maxLines-1]=l+'…'; }
   return { fs:small, lines:out };
 }
+// Like fitText, but also shrinks until the lines fit the height left (maxH).
+function fitBox(ctx,text,maxW,maxH,maxLines,big,small,weight){
+  let fit=fitText(ctx,text,maxW,maxLines,big,small,weight);
+  while(fit.lines.length*fit.fs*1.08>maxH && fit.fs>small){ fit=fitText(ctx,text,maxW,maxLines,fit.fs-2,small,weight); }
+  return fit;
+}
 function drawLines(ctx,fit,x,y,lh){ ctx.font=ctx.font; fit.lines.forEach((l,i)=>ctx.fillText(l,x,y+fit.fs+i*fit.fs*lh)); return y+fit.lines.length*fit.fs*lh; }
 function oneLine(ctx,text,maxW,big,small,weight){
   for(let fs=big; fs>=small; fs-=2){ ctx.font=(weight||'700')+' '+fs+'px Arial, Helvetica, sans-serif'; if(ctx.measureText(text).width<=maxW) return {fs,text}; }
@@ -345,7 +351,7 @@ function drawLabel(L,sizeKey){
   const ctx=c.getContext('2d');
   ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H); ctx.fillStyle='#000';
   const m=Math.round(0.12*DPI);   // margin
-  const panTxt='PAN '+L.pan+' of '+L.of;
+  const panTxt=L.pan+' of '+L.of;   // no word "pan": items also go in containers, boxes, sheet pans
   if(sizeKey==='4x3'){
     // left: shape + section/event, item big, PAN box · right: QR + SCANNED
     const qrS=Math.round(1.25*DPI), rx=W-m-qrS;
@@ -356,12 +362,13 @@ function drawLabel(L,sizeKey){
     let y=m+f.fs+Math.round(0.06*DPI);
     f=oneLine(ctx,L.event||'',tw,34,22,'700'); ctx.font='700 '+f.fs+'px Arial'; ctx.fillText(f.text,tx,y+f.fs); y+=f.fs+6;
     if(L.day){ f=oneLine(ctx,L.day,tw,32,22,'800'); ctx.font='800 '+f.fs+'px Arial'; ctx.fillText(f.text,tx,y+f.fs); }
-    // item name
-    const iy=m+shS+Math.round(0.1*DPI), iw=rx-Math.round(0.12*DPI)-m;
-    const fit=fitText(ctx,L.item,iw,3,72,30,'900');
+    // station (section) above the item name, then the item
+    let iy=m+shS+Math.round(0.08*DPI); const iw=rx-Math.round(0.12*DPI)-m;
+    if(L.section){ const s=oneLine(ctx,String(L.section).toUpperCase(),iw,46,26,'800'); ctx.font='800 '+s.fs+'px Arial'; ctx.fillText(s.text,m,iy+s.fs); iy+=s.fs+8; }
+    const boxTop=H-m-(66+26)-10;
+    const fit=fitBox(ctx,L.item,iw,boxTop-iy,3,56,22,'900');
     ctx.font='900 '+fit.fs+'px Arial';
-    let yy=drawLines(ctx,fit,m,iy,1.08);
-    if(L.section){ const s=oneLine(ctx,L.section,iw,30,20,'600'); ctx.font='italic 600 '+s.fs+'px Arial'; ctx.fillText(s.text,m,yy+s.fs+4); }
+    drawLines(ctx,fit,m,iy,1.08);
     // PAN box bottom-left
     const pf=oneLine(ctx,panTxt,iw-30,66,36,'900'); ctx.font='900 '+pf.fs+'px Arial';
     const pw=ctx.measureText(pf.text).width+30, ph=pf.fs+26, py=H-m-ph;
@@ -386,9 +393,11 @@ function drawLabel(L,sizeKey){
     let f=oneLine(ctx,'JOB '+L.job+(L.day?' · '+L.day:''),fw,40,26,'900'); ctx.font='900 '+f.fs+'px Arial'; ctx.fillText(f.text,m,y+f.fs); y+=f.fs+6;
     f=oneLine(ctx,L.event||'',fw,32,22,'700'); ctx.font='700 '+f.fs+'px Arial'; ctx.fillText(f.text,m,y+f.fs); y+=f.fs+14;
     ctx.fillRect(m,y,fw,5); y+=18;
-    const fit=fitText(ctx,L.item,fw,4,84,34,'900'); ctx.font='900 '+fit.fs+'px Arial';
+    // station (section) above the item name, then the item
+    if(L.section){ const s=oneLine(ctx,String(L.section).toUpperCase(),fw,54,30,'800'); ctx.font='800 '+s.fs+'px Arial'; ctx.fillText(s.text,m,y+s.fs); y+=s.fs+12; }
+    const boxTop=H-m-Math.round(0.78*DPI)-14;
+    const fit=fitBox(ctx,L.item,fw,boxTop-y,4,70,26,'900'); ctx.font='900 '+fit.fs+'px Arial';
     y=drawLines(ctx,fit,m,y,1.08);
-    if(L.section){ const s=oneLine(ctx,L.section,fw,32,22,'600'); ctx.font='italic 600 '+s.fs+'px Arial'; ctx.fillText(s.text,m,y+s.fs+6); }
     // PAN box across the bottom
     const ph=Math.round(0.78*DPI), py=H-m-ph;
     ctx.lineWidth=7; ctx.strokeRect(m,py,fw,ph);
