@@ -1,5 +1,5 @@
 /**
- * DropoffGrocery.gs — Premier Caterers   (Ctrl+F word: DROPOFF-ROBOT-V1)
+ * DropoffGrocery.gs — Premier Caterers   (Ctrl+F word: DROPOFF-ROBOT-V2)
  * ------------------------------------------------------------------
  * Writes each drop-off order's items onto that week's W/E Google Sheet,
  * on the job's tab (#15, #6 ...), one line per item:
@@ -327,11 +327,25 @@ function DG_core_(opt) {
       return;
     }
 
-    if (seen[part]) { log.push('SKIP ' + o._id + ': part #' + part + ' used twice'); return; }
-    seen[part] = 1;
+    var claimKey = pfx + 'part_' + ev.weekOf + '_' + part;
+    var owner = props.getProperty(claimKey);
+    if (seen[ev.weekOf + part] || (owner && owner !== o._id)) {
+      var dupKey = pfx + 'dup_' + o._id;
+      if (!props.getProperty(dupKey)) {
+        var shd = bk.ss.getSheetByName(tab);
+        var dmsg = '✕ SECOND ORDER ON #' + part + ' NOT WRITTEN — ' + client + ' (' + DG_when_(o) + ', order ' + o._id + '). Link it as its own part (' + jobNum + 'a / ' + jobNum + 'b) or type it by hand.';
+        if (shd) DG_flagRow_(shd, dmsg);
+        DG_hub_(opt, 'Drop-off ' + client + ' (' + DG_when_(o) + ') shares #' + part + ' with another order, so it was NOT written on the W/E sheet. Fix the link or type it on tab ' + tab + '.');
+        props.setProperty(dupKey, '1');
+        log.push('FLAGGED 2nd order on #' + part + ': ' + client + ' ' + o._id);
+      }
+      return;
+    }
+    seen[ev.weekOf + part] = 1;
 
-    var sh2 = bk.ss.getSheetByName(tab);
+    var sh2 = bk.ss.getSheetByName(tab), madeTab = false;
     if (!sh2) {
+      madeTab = true;
       sh2 = bk.ss.insertSheet(tab, DG_tabIndex_(bk.ss, parseInt(jobNum, 10)));
       sh2.getRange(1, 4).setValue(client + ' — drop off — ' + DG_when_(o)).setFontWeight('bold');
       sh2.setColumnWidth(4, 420);
@@ -341,11 +355,13 @@ function DG_core_(opt) {
 
     var rows = DG_rows_(o, part, catalog);
     var start = Math.max(sh2.getLastRow() + 2, 3);
-    sh2.getRange(start - 1, 4).setValue('drop off #' + part + ' — ' + client + ' — ' + DG_when_(o)).setFontStyle('italic');
+    if (madeTab) start = 3;
+    else sh2.getRange(start - 1, 4).setValue('drop off #' + part + ' — ' + client + ' — ' + DG_when_(o)).setFontStyle('italic');
     sh2.getRange(start, 1, rows.length, 6).setValues(rows);
     rows.forEach(function (r, i) {
       if (/\?/.test(r[5])) sh2.getRange(start + i, 6).setBackground('#FFE08A');
     });
+    props.setProperty(claimKey, o._id);
     props.setProperty(key, JSON.stringify({ weekOf: ev.weekOf, tab: tab, part: part, client: client,
       hash: snap.hash, lines: snap.lines, notes: snap.notes, at: Date.now() }));
     log.push('WROTE #' + part + ' ' + client + ' → ' + bk.name + ' tab ' + tab + ' (' + rows.length + ' lines)');
