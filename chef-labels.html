@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16181D">
+<title>Premier Caterers — Chef Pan Labels</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<style>
+  :root{ --ink:#16181D; --muted:#5B6070; --bg:#F2F1EE; --line:#DAD8D2; --ok:#166534; --ok-bg:#DCFCE7; --warn:#7A2E0E; --warn-bg:#FFF7ED; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{font-family:Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+  button{font:inherit;color:inherit;cursor:pointer}
+  .top{background:var(--ink);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+  .top h1{font-size:24px;font-weight:800;line-height:1.1}
+  .top .sub{font-size:14px;color:#C9CDD6;margin-top:3px}
+  .top .sp{margin-left:auto}
+  .pill{height:48px;padding:0 16px;border-radius:24px;border:2px solid #4B5563;background:#2A2E37;color:#E5E7EB;font-weight:700;font-size:15px}
+  .pill.on{background:#fff;color:var(--ink);border-color:#fff}
+  .back{height:48px;padding:0 16px;border-radius:12px;border:2px solid #4B5563;background:transparent;color:#fff;font-weight:800;font-size:16px}
+  .prn{height:48px;padding:0 14px;border-radius:12px;border:2px solid #4B5563;background:transparent;color:#fff;font-weight:700;font-size:14px}
+  .prn.ok{border-color:#4ADE80;color:#BBF7D0}.prn.bad{border-color:#FB923C;color:#FED7AA}
+  .wrap{max-width:1100px;margin:0 auto;padding:16px}
+  .note{font-size:16px;color:var(--muted);padding:20px 4px}
+  .err{font-size:16px;color:var(--warn);background:var(--warn-bg);border:2px solid #FB923C;border-radius:12px;padding:14px 16px;margin:10px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+  .card{background:#fff;border:2px solid var(--line);border-radius:16px;padding:16px;display:flex;align-items:center;gap:16px;text-align:left;width:100%;min-height:96px}
+  .card:active{background:#F5F5F4}
+  .card .nm{font-size:22px;font-weight:800;line-height:1.15}
+  .card .meta{font-size:15px;color:var(--muted);margin-top:4px}
+  .shp{flex-shrink:0;display:block}
+  .part{font-size:15px;font-weight:800;letter-spacing:.5px;color:var(--muted);margin:22px 4px 6px}
+  .sec{font-size:20px;font-weight:800;margin:18px 4px 8px;padding-bottom:6px;border-bottom:3px solid var(--ink)}
+  .item{background:#fff;border:2px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin-bottom:10px;min-height:70px}
+  .item .in{flex:1;min-width:0}
+  .item .t{font-size:21px;font-weight:700;line-height:1.2}
+  .item .q{font-size:15px;color:var(--muted);margin-top:2px}
+  .item .st{flex-shrink:0;font-size:15px;font-weight:800;padding:8px 12px;border-radius:10px;border:2px solid var(--line);color:#4B5563;white-space:nowrap}
+  .item .st.done{background:var(--ok-bg);border-color:#86EFAC;color:var(--ok)}
+  .item.dir{opacity:.55}
+  .bigq{font-size:28px;font-weight:800;margin:8px 4px 4px}
+  .bigq small{display:block;font-size:18px;font-weight:600;color:var(--muted);font-style:italic}
+  .pad{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:18px 0;max-width:640px}
+  .pad button{height:92px;border-radius:16px;border:3px solid var(--line);background:#fff;font-size:38px;font-weight:800}
+  .pad button:active{background:var(--ink);color:#fff}
+  .act{display:flex;flex-direction:column;gap:14px;max-width:640px;margin-top:18px}
+  .act button{min-height:96px;border-radius:16px;border:3px solid var(--ink);background:#fff;font-size:26px;font-weight:800;line-height:1.15;padding:10px 16px}
+  .act button small{display:block;font-size:17px;font-weight:600;font-style:italic;color:var(--muted)}
+  .act button.go{background:var(--ink);color:#fff}
+  .act button.go small{color:#D1D5DB}
+  .prev{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start;margin-top:14px}
+  .prev img{background:#fff;border:2px solid var(--line);border-radius:8px;max-height:300px;max-width:100%}
+  .set{background:#fff;border:2px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px;max-width:720px}
+  .set h3{font-size:19px;margin-bottom:8px}
+  .set p{font-size:15px;color:var(--muted);margin-bottom:10px;line-height:1.45}
+  .opt{display:inline-flex;align-items:center;gap:8px;height:52px;padding:0 16px;border-radius:12px;border:2px solid var(--line);background:#fff;font-size:17px;font-weight:700;margin:0 8px 8px 0}
+  .opt.on{border-color:var(--ink);background:var(--ink);color:#fff}
+  .sbtn{height:52px;padding:0 18px;border-radius:12px;border:2px solid var(--ink);background:#fff;font-size:17px;font-weight:800;margin:0 8px 8px 0}
+  .sbtn.go{background:var(--ink);color:#fff}
+  .nud{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:16px;font-weight:700}
+  .nud button{width:52px;height:52px;border-radius:12px;border:2px solid var(--line);background:#fff;font-size:22px;font-weight:800}
+  .login{max-width:440px;margin:30px auto;background:#fff;border:2px solid var(--line);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:10px}
+  .login input{height:52px;border:2px solid var(--line);border-radius:10px;padding:0 12px;font-size:17px}
+  .login button{height:54px;border-radius:12px;border:none;background:var(--ink);color:#fff;font-size:18px;font-weight:800;margin-top:6px}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:70;background:#fff;color:var(--ink);border:3px solid var(--ink);border-radius:12px;padding:14px 18px;font-size:18px;font-weight:800;max-width:92vw;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+  .toast.bad{color:var(--warn);border-color:#FB923C}
+  .busy{position:fixed;inset:0;background:rgba(22,24,29,.75);z-index:60;display:flex;align-items:center;justify-content:center;color:#fff;font-size:28px;font-weight:800;text-align:center;padding:20px}
+</style>
+</head>
+<body>
+<div id="app"><div class="wrap"><p class="note">Loading…</p></div></div>
+
+<script>
+// ============================================================
+// CHEF PAN LABELS (chef-labels.html)
+// Chefs pick a job → item → how many pans → PRINT.
+// The labels print on the kitchen label printer (iDPRT iD880) plugged into
+// this tablet with a USB cable. Chrome talks to the printer directly
+// (WebUSB) — no computer, no print box, no monthly service.
+//
+// Items come from the weekly W/E sheet through the same "Premier Packing"
+// Apps Script the packing app uses (read-only). How many pans each item has
+// is saved on the same packing record the packers use:
+//   packing/<weekOf>_<job>  →  labels.<itemKey> = { t: total pans, ... }
+// so the packers' count screen can know the total later.
+// ============================================================
+const firebaseConfig = {
+  apiKey: "AIzaSyCeBI51t7ydOt6uOuvJ1BjQhwiX9d8jaJc",
+  authDomain: "premier-caterers-internal-app.firebaseapp.com",
+  projectId: "premier-caterers-internal-app",
+  storageBucket: "premier-caterers-internal-app.firebasestorage.app",
+  messagingSenderId: "471701398759",
+  appId: "1:471701398759:web:559a7bee3b645ce545ee42"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+// Same "Premier Packing" Apps Script as packing.html (reads the W/E sheet, read-only)
+const PK_URL = 'https://script.google.com/macros/s/AKfycbwS-pfqqLRSZBTtuWEXKgLVc_mNUGzmObJrnpKkfnO2ZKta8qm3SNK_egUnZt-Aaqc3/exec';
+const SITE = 'https://premier-caterers.github.io/premier-caterers/';
+const DPI = 203;   // iD880 print head
+
+// ── Settings remembered on this tablet ──
+function getSet(k,d){ try{ const v=localStorage.getItem('chefLabels_'+k); return v==null?d:JSON.parse(v); }catch(e){ return d; } }
+function putSet(k,v){ try{ localStorage.setItem('chefLabels_'+k,JSON.stringify(v)); }catch(e){} }
+
+const S = {
+  user:null, screen:'login', weekOf:thisWeekOf(), week:null, weekErr:'', events:[], packDocs:{}, loading:true, unsub:null,
+  job:null, idx:null, mode:null, add:0,
+  size:getSet('size','3x5'), lang:getSet('lang','zpl'), offX:getSet('offX',0), offY:getSet('offY',0),
+  usb:null, usbOut:null, usbState:'none', busy:''
+};
+const app = document.getElementById('app');
+
+// ── Small helpers (same as packing.html so keys and weeks match exactly) ──
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function thisWeekOf(){ const d=new Date(); d.setHours(12,0,0,0); d.setDate(d.getDate()+((7-d.getDay())%7)); return d.toISOString().slice(0,10); }
+function shiftWeek(w,n){ const d=new Date(w+'T12:00:00Z'); d.setUTCDate(d.getUTCDate()+7*n); return d.toISOString().slice(0,10); }
+function weLabel(w){ const [y,m,d]=w.split('-'); return 'W/E '+(+m)+'/'+(+d)+'/'+(y.slice(2)); }
+function jobNumOf(e){ const raw=String(e.job||e.eventNumber||'').replace(/^#/,''); const last=raw.includes('-')?raw.split('-').pop():raw; const m=last.match(/^(\d+)/); return m?parseInt(m[1],10):null; }
+function itemKey(it){ const s=(it.part+'|'+it.section+'|'+it.item).toLowerCase(); let h=5381; for(let i=0;i<s.length;i++){ h=((h<<5)+h+s.charCodeAt(i))>>>0; } return 'k'+h.toString(36); }
+function isDirect(it){ return /\bdir\b/i.test(it.vendor||''); }
+function dayLabel(e){ if(e.eventDate){ const d=new Date(e.eventDate+'T12:00:00'); if(!isNaN(d)) return d.toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'}); } return e.day?(e.day.charAt(0).toUpperCase()+e.day.slice(1,3)):''; }
+function partLabel(it,num){ const m=String(it.part||'').match(/^#?\s*(\d+)\s*([a-z]*)/i); return m?(m[1]+(m[2]||'').toLowerCase()):String(num); }
+let toastT;
+function toast(m,bad){ let el=document.getElementById('toast'); if(!el){ el=document.createElement('div'); el.id='toast'; document.body.appendChild(el); }
+  el.className='toast'+(bad?' bad':''); el.textContent=m; el.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>{ el.style.display='none'; },3200); }
+function setBusy(m){ S.busy=m; let el=document.getElementById('busy');
+  if(!m){ if(el) el.remove(); return; }
+  if(!el){ el=document.createElement('div'); el.id='busy'; el.className='busy'; document.body.appendChild(el); } el.innerHTML=m; }
+
+// ── Sign-in (staff login once per tablet; the kitchen login is fine) ──
+firebase.auth().onAuthStateChanged(u=>{
+  const ok = u && u.providerData && u.providerData.some(p=>p.providerId==='password');
+  S.user = ok ? u : null;
+  if(!S.user){ S.screen='login'; render(); return; }
+  if(S.screen==='login') S.screen='jobs';
+  render(); loadWeek(); usbAuto();
+});
+function doLogin(ev){
+  ev.preventDefault();
+  const email=document.getElementById('em').value.trim(), pw=document.getElementById('pw').value;
+  const msg=document.getElementById('lmsg'); msg.textContent='Signing in…';
+  firebase.auth().signInWithEmailAndPassword(email,pw).catch(e=>{ msg.textContent='✕ Could not sign in: '+(e.code||e.message); });
+}
+
+// ── Load the week (same as the packing app) ──
+function loadWeek(){ S.weekP=loadWeek_(); return S.weekP; }
+async function loadWeek_(){
+  S.loading=true; S.week=null; S.weekErr=''; render();
+  if(S.unsub){ S.unsub(); S.unsub=null; }
+  const w=S.weekOf;
+  try{
+    const token = await firebase.auth().currentUser.getIdToken();
+    const r = await fetch(PK_URL,{ method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({ action:'week', weekOf:w, token }) });
+    const d = await r.json();
+    if(!d.ok) throw new Error(d.error||'Could not read the W/E sheet');
+    if(w!==S.weekOf) return;
+    S.week=d;
+  }catch(e){ S.weekErr=String(e.message||e); }
+  try{
+    const ev = await db.collection('events').where('weekOf','==',w).get();
+    S.events = ev.docs.map(x=>({id:x.id,...x.data()}));
+  }catch(e){ console.error(e); S.events=[]; }
+  S.unsub = db.collection('packing').where('weekOf','==',w).onSnapshot(snap=>{
+    S.packDocs={}; snap.forEach(doc=>{ S.packDocs[doc.id]=doc.data(); });
+    if(S.screen==='jobs' || S.screen==='items') render();
+  }, e=>console.error(e));
+  S.loading=false; render();
+}
+function packId(num){ return S.weekOf+'_'+num; }
+function labelsOf(num,it){ const d=S.packDocs[packId(num)]; return (d && d.labels && d.labels[itemKey(it)]) || null; }
+function eventOf(num){ return S.events.find(e=>jobNumOf(e)===num) || {}; }
+function curJob(){ return S.week && S.week.jobs ? S.week.jobs.find(j=>j.num===S.job) : null; }
+function curItem(){ const j=curJob(); return j ? j.items[S.idx] : null; }
+
+// Save the pan total for an item (one step; creates the packing record if it is new).
+async function saveLabels(num,it,total,note){
+  const id=packId(num), k=itemKey(it);
+  const val={ t:total, item:it.item, section:it.section, part:it.part, by:(S.user&&S.user.email)||'?', at:Date.now(), last:note };
+  const loc=S.packDocs[id] || (S.packDocs[id]={ weekOf:S.weekOf, job:num, items:{} });
+  loc.labels=loc.labels||{}; loc.labels[k]=val;
+  const ref=db.collection('packing').doc(id);
+  const upd={}; upd['labels.'+k]=val; upd.updatedAt=Date.now();
+  try{ await ref.update(upd); }
+  catch(e){
+    if(e && e.code==='not-found'){
+      try{ await ref.set({ weekOf:S.weekOf, job:num, createdAt:Date.now(), updatedAt:Date.now(), items:{}, labels:{[k]:val} }); return true; }catch(e2){ e=e2; }
+    }
+    console.error(e); toast('✕ Printed, but the pan count was not saved. Check the Wi-Fi. / No se guardó.',true); return false;
+  }
+  return true;
+}
+
+// ============================================================
+// Printer: USB straight from Chrome (WebUSB)
+// ============================================================
+function usbSupported(){ return !!(navigator.usb); }
+async function usbOpen(dev){
+  await dev.open();
+  if(!dev.configuration) await dev.selectConfiguration(1);
+  let found=null;
+  for(const itf of dev.configuration.interfaces){
+    for(const alt of itf.alternates){
+      const out=alt.endpoints.find(e=>e.direction==='out' && e.type==='bulk');
+      if(out && (!found || alt.interfaceClass===7)) found={ itf:itf.interfaceNumber, alt:alt.alternateSetting, ep:out.endpointNumber, cls:alt.interfaceClass };
+    }
+  }
+  if(!found) throw new Error('This USB device has no print connection.');
+  await dev.claimInterface(found.itf);
+  try{ if(found.alt) await dev.selectAlternateInterface(found.itf,found.alt); }catch(e){}
+  S.usb=dev; S.usbOut=found.ep; S.usbState='ready';
+}
+async function usbAuto(){
+  if(!usbSupported()) { S.usbState='none'; return; }
+  try{
+    const list=await navigator.usb.getDevices();
+    if(list.length){ await usbOpen(list[0]); render(); }
+  }catch(e){ console.warn('auto connect',e); S.usbState='lost'; render(); }
+}
+async function usbPick(){
+  if(!usbSupported()){ toast('✕ This browser cannot reach a USB printer. Use Chrome on the Samsung tablet.',true); return false; }
+  try{
+    const dev=await navigator.usb.requestDevice({ filters:[] });
+    await usbOpen(dev); render(); toast('✓ Printer connected · Impresora conectada'); return true;
+  }catch(e){
+    console.warn(e);
+    if(e && e.name==='NotFoundError') return false;   // closed the list without picking
+    S.usbState='lost'; render();
+    toast('✕ Could not connect: '+(e.message||e),true); return false;
+  }
+}
+if(usbSupported()){
+  navigator.usb.addEventListener('disconnect',ev=>{ if(S.usb && ev.device===S.usb){ S.usb=null; S.usbOut=null; S.usbState='lost'; render(); toast('✕ Printer unplugged · Impresora desconectada',true); } });
+  navigator.usb.addEventListener('connect',ev=>{ usbOpen(ev.device).then(()=>{ render(); toast('✓ Printer connected · Impresora conectada'); }).catch(e=>console.warn(e)); });
+}
+async function usbSend(bytes){
+  if(!S.usb || S.usbOut==null){
+    if(!(await usbPick())) throw new Error('No printer');
+  }
+  const CH=16384;
+  for(let i=0;i<bytes.length;i+=CH){
+    const r=await S.usb.transferOut(S.usbOut, bytes.subarray(i,Math.min(bytes.length,i+CH)));
+    if(r.status!=='ok') throw new Error('Printer said '+r.status);
+  }
+}
+
+// ============================================================
+// Drawing the label (black only) on a canvas at the printer's 203 dpi
+// ============================================================
+const SIZES = { '3x5':{ w:3, h:5, name:'3" × 5"' }, '4x3':{ w:4, h:3, name:'4" × 3"' } };
+// Same shape order as the sheet labels in grocery.html (job 1 circle, 2 square, …)
+const JOB_SHAPES=['circle','square','diamond','hexagon','triangle','octagon','star','square','diamond','hexagon','triangle'];
+function shapeOf(num){ const n=parseInt(num,10)||1; return JOB_SHAPES[((n-1)%JOB_SHAPES.length+JOB_SHAPES.length)%JOB_SHAPES.length]; }
+function shapePath(ctx,kind,x,y,s){
+  const P=pts=>{ ctx.beginPath(); pts.forEach((p,i)=>{ const px=x+p[0]*s/100, py=y+p[1]*s/100; i?ctx.lineTo(px,py):ctx.moveTo(px,py); }); ctx.closePath(); };
+  if(kind==='circle'){ ctx.beginPath(); ctx.arc(x+s/2,y+s/2,s*0.47,0,Math.PI*2); return; }
+  if(kind==='square'){ const r=s*0.07; ctx.beginPath(); ctx.moveTo(x+r,y+s*0.04); ctx.arcTo(x+s*0.96,y+s*0.04,x+s*0.96,y+s*0.96,r); ctx.arcTo(x+s*0.96,y+s*0.96,x+s*0.04,y+s*0.96,r); ctx.arcTo(x+s*0.04,y+s*0.96,x+s*0.04,y+s*0.04,r); ctx.arcTo(x+s*0.04,y+s*0.04,x+s*0.96,y+s*0.04,r); ctx.closePath(); return; }
+  if(kind==='diamond') return P([[50,2],[98,50],[50,98],[2,50]]);
+  if(kind==='hexagon') return P([[27,5],[73,5],[97,50],[73,95],[27,95],[3,50]]);
+  if(kind==='triangle') return P([[50,3],[98,94],[2,94]]);
+  if(kind==='octagon') return P([[30,3],[70,3],[97,30],[97,70],[70,97],[30,97],[3,70],[3,30]]);
+  if(kind==='star') return P([[50,2],[62,36],[98,37],[69,59],[80,95],[50,74],[20,95],[31,59],[2,37],[38,36]]);
+}
+function drawShape(ctx,jobTxt,x,y,s){
+  const kind=shapeOf(jobTxt);
+  shapePath(ctx,kind,x,y,s); ctx.fillStyle='#000'; ctx.fill();
+  const cy = kind==='triangle'? y+s*0.66 : kind==='star'? y+s*0.58 : y+s*0.53;
+  const fs = s*(jobTxt.length>2?0.34:jobTxt.length>1?0.44:0.52) * (kind==='triangle'||kind==='star'?0.78:1);
+  ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.font='900 '+Math.round(fs)+'px Arial, Helvetica, sans-serif';
+  ctx.fillText(jobTxt, x+s/2, cy);
+  ctx.textAlign='left'; ctx.textBaseline='alphabetic'; ctx.fillStyle='#000';
+}
+function drawQr(ctx,url,x,y,s){
+  const q=qrcode(0,'M'); q.addData(url); q.make();
+  const n=q.getModuleCount(), cell=Math.floor(s/n), off=Math.floor((s-cell*n)/2);
+  ctx.fillStyle='#000';
+  for(let r=0;r<n;r++) for(let c=0;c<n;c++) if(q.isDark(r,c)) ctx.fillRect(x+off+c*cell, y+off+r*cell, cell, cell);
+}
+// Wrap text into at most maxLines lines that fit width; shrink the font until it does.
+function fitText(ctx,text,maxW,maxLines,big,small,weight){
+  const words=String(text||'').toUpperCase().split(/\s+/).filter(Boolean);
+  for(let fs=big; fs>=small; fs-=2){
+    ctx.font=(weight||'800')+' '+fs+'px Arial, Helvetica, sans-serif';
+    const lines=[]; let cur='';
+    let ok=true;
+    for(const w of words){
+      const t=cur?cur+' '+w:w;
+      if(ctx.measureText(t).width<=maxW) cur=t;
+      else { if(!cur){ ok=false; break; } lines.push(cur); cur=w; if(ctx.measureText(w).width>maxW){ ok=false; break; } }
+    }
+    if(ok && cur) lines.push(cur);
+    if(ok && lines.length<=maxLines) return { fs, lines };
+  }
+  // last resort: smallest size, cut to fit
+  ctx.font=(weight||'800')+' '+small+'px Arial, Helvetica, sans-serif';
+  const lines=[]; let cur='';
+  for(const w of words){ const t=cur?cur+' '+w:w; if(ctx.measureText(t).width<=maxW) cur=t; else { lines.push(cur||w); cur=cur?w:''; } }
+  if(cur) lines.push(cur);
+  const out=lines.slice(0,maxLines);
+  if(lines.length>maxLines){ let l=out[maxLines-1]; while(l.length>1 && ctx.measureText(l+'…').width>maxW) l=l.slice(0,-1); out[maxLines-1]=l+'…'; }
+  return { fs:small, lines:out };
+}
+function drawLines(ctx,fit,x,y,lh){ ctx.font=ctx.font; fit.lines.forEach((l,i)=>ctx.fillText(l,x,y+fit.fs+i*fit.fs*lh)); return y+fit.lines.length*fit.fs*lh; }
+function oneLine(ctx,text,maxW,big,small,weight){
+  for(let fs=big; fs>=small; fs-=2){ ctx.font=(weight||'700')+' '+fs+'px Arial, Helvetica, sans-serif'; if(ctx.measureText(text).width<=maxW) return {fs,text}; }
+  let t=String(text); while(t.length>1 && ctx.measureText(t+'…').width>maxW) t=t.slice(0,-1);
+  return { fs:small, text:t+(t.length<String(text).length?'…':'') };
+}
+function checkBox(ctx,x,y,s,lw){ ctx.lineWidth=lw; ctx.strokeStyle='#000'; ctx.strokeRect(x,y,s,s); }
+
+// L = { job:'6', item, section, event, day, pan, of, url }
+function drawLabel(L,sizeKey){
+  const sz=SIZES[sizeKey]||SIZES['3x5'];
+  const W=Math.round(sz.w*DPI), H=Math.round(sz.h*DPI);
+  const c=document.createElement('canvas'); c.width=W; c.height=H;
+  const ctx=c.getContext('2d');
+  ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H); ctx.fillStyle='#000';
+  const m=Math.round(0.12*DPI);   // margin
+  const panTxt='PAN '+L.pan+' of '+L.of;
+  if(sizeKey==='4x3'){
+    // left: shape + section/event, item big, PAN box · right: QR + SCANNED
+    const qrS=Math.round(1.25*DPI), rx=W-m-qrS;
+    const shS=Math.round(1.0*DPI);
+    drawShape(ctx,L.job,m,m,shS);
+    const tx=m+shS+Math.round(0.1*DPI), tw=rx-Math.round(0.1*DPI)-tx;
+    let f=oneLine(ctx,'JOB '+L.job,tw,48,30,'900'); ctx.font='900 '+f.fs+'px Arial'; ctx.fillText(f.text,tx,m+f.fs);
+    let y=m+f.fs+Math.round(0.06*DPI);
+    f=oneLine(ctx,L.event||'',tw,34,22,'700'); ctx.font='700 '+f.fs+'px Arial'; ctx.fillText(f.text,tx,y+f.fs); y+=f.fs+6;
+    if(L.day){ f=oneLine(ctx,L.day,tw,32,22,'800'); ctx.font='800 '+f.fs+'px Arial'; ctx.fillText(f.text,tx,y+f.fs); }
+    // item name
+    const iy=m+shS+Math.round(0.1*DPI), iw=rx-Math.round(0.12*DPI)-m;
+    const fit=fitText(ctx,L.item,iw,3,72,30,'900');
+    ctx.font='900 '+fit.fs+'px Arial';
+    let yy=drawLines(ctx,fit,m,iy,1.08);
+    if(L.section){ const s=oneLine(ctx,L.section,iw,30,20,'600'); ctx.font='italic 600 '+s.fs+'px Arial'; ctx.fillText(s.text,m,yy+s.fs+4); }
+    // PAN box bottom-left
+    const pf=oneLine(ctx,panTxt,iw-30,66,36,'900'); ctx.font='900 '+pf.fs+'px Arial';
+    const pw=ctx.measureText(pf.text).width+30, ph=pf.fs+26, py=H-m-ph;
+    ctx.lineWidth=6; ctx.strokeRect(m,py,pw,ph); ctx.fillText(pf.text,m+15,py+13+pf.fs*0.86);
+    // QR + SCANNED
+    drawQr(ctx,L.url,rx,m,qrS);
+    const bs=Math.round(0.32*DPI), by=m+qrS+Math.round(0.14*DPI);
+    ctx.font='900 30px Arial'; const sw=ctx.measureText('SCANNED').width;
+    const bx=rx+Math.max(0,(qrS-(bs+12+sw))/2);
+    checkBox(ctx,bx,by,bs,5); ctx.fillText('SCANNED',bx+bs+12,by+bs*0.5+11);
+  } else {
+    // 3" wide × 5" tall
+    const shS=Math.round(1.35*DPI), qrS=Math.round(1.25*DPI);
+    drawShape(ctx,L.job,m,m,shS);
+    const qx=W-m-qrS; drawQr(ctx,L.url,qx,m,qrS);
+    const bs=Math.round(0.26*DPI), by=m+qrS+Math.round(0.06*DPI);
+    ctx.font='900 26px Arial'; const sw=ctx.measureText('SCANNED').width;
+    const bx=qx+Math.max(0,(qrS-(bs+10+sw))/2);
+    checkBox(ctx,bx,by,bs,5); ctx.fillText('SCANNED',bx+bs+10,by+bs*0.5+10);
+    let y=Math.max(m+shS, by+bs)+Math.round(0.12*DPI);
+    const fw=W-2*m;
+    let f=oneLine(ctx,'JOB '+L.job+(L.day?' · '+L.day:''),fw,40,26,'900'); ctx.font='900 '+f.fs+'px Arial'; ctx.fillText(f.text,m,y+f.fs); y+=f.fs+6;
+    f=oneLine(ctx,L.event||'',fw,32,22,'700'); ctx.font='700 '+f.fs+'px Arial'; ctx.fillText(f.text,m,y+f.fs); y+=f.fs+14;
+    ctx.fillRect(m,y,fw,5); y+=18;
+    const fit=fitText(ctx,L.item,fw,4,84,34,'900'); ctx.font='900 '+fit.fs+'px Arial';
+    y=drawLines(ctx,fit,m,y,1.08);
+    if(L.section){ const s=oneLine(ctx,L.section,fw,32,22,'600'); ctx.font='italic 600 '+s.fs+'px Arial'; ctx.fillText(s.text,m,y+s.fs+6); }
+    // PAN box across the bottom
+    const ph=Math.round(0.78*DPI), py=H-m-ph;
+    ctx.lineWidth=7; ctx.strokeRect(m,py,fw,ph);
+    const pf=oneLine(ctx,panTxt,fw-30,104,50,'900'); ctx.font='900 '+pf.fs+'px Arial'; ctx.textAlign='center';
+    ctx.fillText(pf.text,W/2,py+ph/2+pf.fs*0.36); ctx.textAlign='left';
+  }
+  return c;
+}
+
+// Canvas → black/white rows (1 = black dot)
+function toBits(c){
+  const W=c.width, H=c.height, d=c.getContext('2d').getImageData(0,0,W,H).data, bpr=Math.ceil(W/8);
+  const out=new Uint8Array(bpr*H);
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+    const i=(y*W+x)*4, lum=d[i]*0.299+d[i+1]*0.587+d[i+2]*0.114;
+    if(lum<128) out[y*bpr+(x>>3)] |= (0x80>>(x&7));
+  }
+  return { W, H, bpr, out };
+}
+const HEX='0123456789ABCDEF';
+// ZPL (Zebra language) — the iD880's main language
+function zplFor(c){
+  const b=toBits(c); let hex='';
+  const parts=[];
+  for(let i=0;i<b.out.length;i++){ const v=b.out[i]; parts.push(HEX[v>>4]+HEX[v&15]); }
+  hex=parts.join('');
+  const total=b.out.length;
+  const z='^XA^PW'+b.W+'^LL'+b.H+'^LH'+(parseInt(S.offX,10)||0)+','+(parseInt(S.offY,10)||0)+'^FO0,0^GFA,'+total+','+total+','+b.bpr+','+hex+'^FS^PQ1^XZ\n';
+  return new TextEncoder().encode(z);
+}
+// TSPL (TSC language) — backup if the printer is set to TSPL
+function tsplFor(c,sizeKey){
+  const sz=SIZES[sizeKey]||SIZES['3x5'];
+  const b=toBits(c);
+  const inv=new Uint8Array(b.out.length); for(let i=0;i<inv.length;i++) inv[i]=(~b.out[i])&0xFF;  // TSPL: 0 = black
+  const mm=v=>(v*25.4).toFixed(1);
+  const head='SIZE '+mm(sz.w)+' mm,'+mm(sz.h)+' mm\r\nGAP 3 mm,0 mm\r\nDIRECTION 1\r\nREFERENCE '+(parseInt(S.offX,10)||0)+','+(parseInt(S.offY,10)||0)+'\r\nCLS\r\nBITMAP 0,0,'+b.bpr+','+b.H+',0,';
+  const tail='\r\nPRINT 1,1\r\n';
+  const h=new TextEncoder().encode(head), t=new TextEncoder().encode(tail);
+  const all=new Uint8Array(h.length+inv.length+t.length); all.set(h,0); all.set(inv,h.length); all.set(t,h.length+inv.length);
+  return all;
+}
+
+function labelData(num,it,pan,of){
+  const e=eventOf(num), job=partLabel(it,num);
+  const url=SITE+'packing.html?event='+encodeURIComponent(e.id||'')+'&job='+encodeURIComponent(job)+'&sec='+encodeURIComponent(it.section||'')+'&item='+encodeURIComponent(it.item||'')+'&pan='+pan;
+  return { job, item:it.item, section:it.section, event:e.name||'', day:dayLabel(e), pan, of, url };
+}
+
+// Print a list of pan numbers for one item. Returns true when everything went to the printer.
+async function printPans(num,it,pans,of){
+  if(!usbSupported()) return printBox(num,it,pans,of);
+  if(!S.usb && !(await usbPick())) return false;
+  try{
+    for(let i=0;i<pans.length;i++){
+      setBusy('🖨 Printing '+(i+1)+' of '+pans.length+'…<br><span style="font-size:20px;font-weight:600">Imprimiendo…</span>');
+      const c=drawLabel(labelData(num,it,pans[i],of),S.size);
+      await usbSend(S.lang==='tspl'?tsplFor(c,S.size):zplFor(c));
+    }
+    setBusy(''); return true;
+  }catch(e){
+    setBusy(''); console.error(e);
+    if(String(e.message)!=='No printer') toast('✕ Did not print: '+(e.message||e)+' · Check the printer cable and labels.',true);
+    return false;
+  }
+}
+// Backup for a computer or iPad: the normal print box, one label per page.
+function printBox(num,it,pans,of){
+  const sz=SIZES[S.size]||SIZES['3x5'];
+  const imgs=pans.map(p=>drawLabel(labelData(num,it,p,of),S.size).toDataURL('image/png'));
+  const w=window.open('','_blank'); if(!w){ toast('✕ Allow pop-ups to print',true); return false; }
+  w.document.write('<!DOCTYPE html><html><head><title>Pan labels</title><style>@page{size:'+sz.w+'in '+sz.h+'in;margin:0}body{margin:0}img{display:block;width:'+sz.w+'in;height:'+sz.h+'in;page-break-after:always}img:last-child{page-break-after:auto}</style></head><body>'+imgs.map(s=>'<img src="'+s+'">').join('')+'</body></html>');
+  w.document.close(); w.focus(); setTimeout(()=>w.print(),400);
+  return true;
+}
+
+// ============================================================
+// Screens
+// ============================================================
+function prnBtn(){
+  const st = !usbSupported() ? ['bad','○ No USB here'] : S.usbState==='ready' ? ['ok','✓ Printer ready'] : ['bad','✕ No printer — tap'];
+  return `<button class="prn ${st[0]}" onclick="${S.usbState==='ready'?"openSettings()":"usbPick()"}">${st[1]}</button>`;
+}
+function render(){
+  if(S.screen==='login') return renderLogin();
+  if(S.screen==='settings') return renderSettings();
+  if(S.screen==='items') return renderItems();
+  if(S.screen==='pans') return renderPans();
+  return renderJobs();
+}
+function renderLogin(){
+  app.innerHTML=`<div class="top"><div><h1>Pan Labels</h1><div class="sub">Premier Caterers · kitchen</div></div></div>
+  <form class="login" onsubmit="doLogin(event)">
+    <div style="font-size:20px;font-weight:800">Set up this tablet</div>
+    <div style="font-size:15px;color:var(--muted)">One time only. A manager signs in with the kitchen login.</div>
+    <label for="em" style="font-weight:600">Email</label><input id="em" type="email" autocomplete="username" value="kitchen@thepremiercaterer.com">
+    <label for="pw" style="font-weight:600">Password</label><input id="pw" type="password" autocomplete="current-password">
+    <button type="submit">Sign in</button><div id="lmsg" role="status" style="font-size:15px;color:var(--warn)"></div>
+  </form>`;
+}
+function shapeSvg(num,px){
+  const c=document.createElement('canvas'); c.width=c.height=px*2; const ctx=c.getContext('2d');
+  drawShape(ctx,String(num),0,0,px*2);
+  return `<img class="shp" src="${c.toDataURL()}" width="${px}" height="${px}" alt="Job ${esc(num)}">`;
+}
+function renderJobs(){
+  const w=S.week; let body='';
+  if(S.loading) body='<p class="note">Loading this week… · Cargando…</p>';
+  else if(S.weekErr) body=`<p class="err">✕ ${esc(S.weekErr)}</p>`;
+  else if(!w || !w.found) body=`<p class="note">○ No W/E sheet found for ${esc(weLabel(S.weekOf))}. Try the next week ›</p>`;
+  else body='<div class="grid">'+w.jobs.map(j=>{
+    const e=eventOf(j.num);
+    const n=j.items.filter(it=>!isDirect(it) && labelsOf(j.num,it)).length, tot=j.items.filter(it=>!isDirect(it)).length;
+    return `<button class="card" onclick="openJob(${j.num})">${shapeSvg(j.num,72)}
+      <div style="min-width:0"><div class="nm">Job ${j.num} · ${esc(e.name||'—')}</div>
+      <div class="meta"><b>${esc(dayLabel(e))}</b>${e.eventType?' · '+esc(e.eventType):''}</div>
+      <div class="meta">${n?'✓ ':'○ '}${n} of ${tot} items labeled</div></div></button>`;
+  }).join('')+'</div>';
+  app.innerHTML=`<div class="top"><div><h1>Pan Labels · ${esc(weLabel(S.weekOf))}</h1><div class="sub">Tap the job · Toca el trabajo</div></div>
+    <button class="pill" onclick="S.weekOf=shiftWeek(S.weekOf,-1);loadWeek()" aria-label="Previous week">‹ Week</button>
+    <button class="pill" onclick="S.weekOf=shiftWeek(S.weekOf,1);loadWeek()" aria-label="Next week">Week ›</button>
+    <span class="sp"></span>${prnBtn()}<button class="pill" onclick="openSettings()" aria-label="Settings">⚙</button></div>
+  <div class="wrap">${body}</div>`;
+}
+function openJob(num){ S.job=num; S.screen='items'; render(); window.scrollTo(0,0); }
+function renderItems(){
+  const j=curJob(); if(!j){ S.screen='jobs'; return render(); }
+  const e=eventOf(j.num);
+  let html='', lastPart='', lastSec=null;
+  const multi=new Set(j.items.map(it=>it.part)).size>1;
+  j.items.forEach((it,i)=>{
+    if(multi && it.part!==lastPart){ html+=`<div class="part">${esc(String(it.part).toUpperCase())}</div>`; lastPart=it.part; lastSec=null; }
+    if(it.section!==lastSec){ html+=`<div class="sec">${esc(it.section||'Other')}</div>`; lastSec=it.section; }
+    const L=labelsOf(j.num,it), dir=isDirect(it);
+    const st = dir ? '<span class="st">DIRECT</span>' : L ? `<span class="st done">✓ ${L.t} pan${L.t===1?'':'s'}</span>` : '<span class="st">○ No labels</span>';
+    html+=`<button class="item${dir?' dir':''}" onclick="openItem(${i})"><div class="in"><div class="t">${esc(it.item)}</div><div class="q">${esc(it.qty||'')}${it.vendor?' · '+esc(it.vendor):''}</div></div>${st}</button>`;
+  });
+  app.innerHTML=`<div class="top"><button class="back" onclick="S.screen='jobs';render()">‹ Jobs</button>${shapeSvg(j.num,48)}
+    <div><h1>Job ${j.num} · ${esc(e.name||'')}</h1><div class="sub">Tap the item · Toca el producto</div></div><span class="sp"></span>${prnBtn()}</div>
+  <div class="wrap">${html||'<p class="note">No items on this job.</p>'}</div>`;
+}
+function openItem(i){ S.idx=i; S.mode=null; S.add=0; S.screen='pans'; render(); window.scrollTo(0,0); }
+function padHtml(fn){ let h='<div class="pad">'; for(let n=1;n<=12;n++) h+=`<button onclick="${fn}(${n})">${n}</button>`; return h+'</div>'; }
+function previewImg(num,it,pan,of){ return `<img src="${drawLabel(labelData(num,it,pan,of),S.size).toDataURL('image/png')}" alt="Label preview">`; }
+function renderPans(){
+  const j=curJob(), it=curItem(); if(!j||!it){ S.screen='items'; return render(); }
+  const L=labelsOf(j.num,it), t=L?L.t:0;
+  let body='';
+  if(S.mode==='confirm'){
+    const from=S.add?t+1:1, of=S.add?t+S.add:S.newT, n=of-from+1;
+    body=`<div class="bigq">${S.add?'Add '+n+' pan'+(n===1?'':'s')+' → '+of+' total':''+of+' pan'+(of===1?'':'s')}<small>${S.add?'Agregar bandejas':'Bandejas'}</small></div>
+      <div class="prev">${previewImg(j.num,it,from,of)}</div>
+      <div class="act"><button class="go" onclick="doPrint()">🖨 PRINT ${n} LABEL${n===1?'':'S'}<small>Imprimir ${n} etiqueta${n===1?'':'s'}</small></button>
+      <button onclick="S.mode=${S.add?"'add'":'null'};render()">‹ Change number<small>Cambiar el número</small></button></div>`;
+  } else if(S.mode==='add'){
+    body=`<div class="bigq">How many NEW pans?<small>¿Cuántas bandejas NUEVAS?</small></div>${padHtml('pickAdd')}
+      <div class="act"><button onclick="S.mode=null;render()">‹ Back<small>Atrás</small></button></div>`;
+  } else if(S.mode==='reprint'){
+    let h='<div class="pad">'; for(let n=1;n<=t;n++) h+=`<button onclick="reprint(${n})">${n}</button>`; h+='</div>';
+    body=`<div class="bigq">Which pan number?<small>¿Cuál número de bandeja?</small></div>${h}
+      <div class="act"><button onclick="S.mode=null;render()">‹ Back<small>Atrás</small></button></div>`;
+  } else if(t){
+    body=`<div class="bigq">✓ ${t} pan${t===1?'':'s'} printed<small>${t} bandeja${t===1?'':'s'} impresa${t===1?'':'s'}</small></div>
+      <div class="act"><button onclick="S.mode='reprint';render()">REPRINT A LABEL<small>Reimprimir una etiqueta (dañada)</small></button>
+      <button onclick="S.mode='add';render()">ADD PANS<small>Agregar bandejas</small></button>
+      <button onclick="S.screen='items';render()">‹ Done<small>Listo</small></button></div>`;
+  } else {
+    body=`<div class="bigq">How many pans?<small>¿Cuántas bandejas?</small></div>${padHtml('pickNew')}`;
+  }
+  app.innerHTML=`<div class="top"><button class="back" onclick="S.screen='items';render()">‹ Items</button>${shapeSvg(j.num,48)}
+    <div style="min-width:0"><h1>${esc(it.item)}</h1><div class="sub">Job ${j.num} · ${esc(it.section||'')}</div></div><span class="sp"></span>${prnBtn()}</div>
+  <div class="wrap">${body}</div>`;
+}
+function pickNew(n){ S.add=0; S.newT=n; S.mode='confirm'; render(); }
+function pickAdd(n){ S.add=n; S.mode='confirm'; render(); }
+async function doPrint(){
+  const j=curJob(), it=curItem(); if(!j||!it) return;
+  const L=labelsOf(j.num,it), t=L?L.t:0;
+  const from=S.add?t+1:1, of=S.add?t+S.add:S.newT;
+  const pans=[]; for(let p=from;p<=of;p++) pans.push(p);
+  const ok=await printPans(j.num,it,pans,of);
+  if(!ok) return;
+  await saveLabels(j.num,it,of,S.add?('added '+S.add):'printed '+of);
+  toast('✓ '+pans.length+' label'+(pans.length===1?'':'s')+' printed · Stick one on each pan');
+  S.mode=null; S.add=0; S.screen='items'; render();
+}
+async function reprint(n){
+  const j=curJob(), it=curItem(); const L=labelsOf(j.num,it); if(!L) return;
+  const ok=await printPans(j.num,it,[n],L.t);
+  if(!ok) return;
+  saveLabels(j.num,it,L.t,'reprinted pan '+n);
+  toast('✓ Pan '+n+' of '+L.t+' printed again');
+  S.mode=null; S.screen='items'; render();
+}
+
+// ── Settings: printer, label size, language, test print, nudge ──
+function openSettings(){ S.prevScreen=S.screen==='settings'?'jobs':S.screen; S.screen='settings'; render(); window.scrollTo(0,0); }
+function setOpt(k,v){ S[k]=v; putSet(k,v); render(); }
+function nudge(k,d){ S[k]=(parseInt(S[k],10)||0)+d; putSet(k,S[k]); render(); }
+async function testPrint(){
+  const it={ part:'#6', section:'Salads', item:'Israeli Salad (TEST)', qty:'', vendor:'' };
+  const L={ job:'6', item:it.item, section:it.section, event:'TEST LABEL', day:'Sun 12/13', pan:1, of:3, url:SITE+'packing.html?job=6&sec=Salads&item=TEST' };
+  if(!usbSupported()){ toast('✕ No USB in this browser',true); return; }
+  if(!S.usb && !(await usbPick())) return;
+  try{ setBusy('🖨 Test print…'); const c=drawLabel(L,S.size); await usbSend(S.lang==='tspl'?tsplFor(c,S.size):zplFor(c)); setBusy(''); toast('✓ Test label sent'); }
+  catch(e){ setBusy(''); toast('✕ '+(e.message||e),true); }
+}
+function renderSettings(){
+  const tl={ job:'6', item:'Israeli Salad', section:'Salads', event:'Polakoff', day:'Sun 12/13', pan:2, of:3, url:SITE+'packing.html?job=6&sec=Salads&item=Israeli%20Salad' };
+  const prev=drawLabel(tl,S.size).toDataURL('image/png');
+  const dev=S.usb?(S.usb.productName||'USB printer'):'';
+  app.innerHTML=`<div class="top"><button class="back" onclick="S.screen=S.prevScreen||'jobs';render()">‹ Back</button><div><h1>Settings</h1><div class="sub">For the manager · this tablet only</div></div></div>
+  <div class="wrap">
+    <div class="set"><h3>1 · Printer</h3>
+      <p>${!usbSupported()?'✕ This browser cannot reach a USB printer. Open this page in <b>Chrome</b> on the Samsung tablet.':S.usbState==='ready'?'✓ Connected: <b>'+esc(dev)+'</b>':'✕ Not connected. Plug the printer into the tablet, turn it on, then tap Connect and pick it from the list.'}</p>
+      <button class="sbtn go" onclick="usbPick()">${S.usbState==='ready'?'Pick a different printer':'Connect printer'}</button>
+      <button class="sbtn" onclick="testPrint()">Print a test label</button></div>
+    <div class="set"><h3>2 · Label size</h3><p>Must match the roll in the printer.</p>
+      ${Object.keys(SIZES).map(k=>`<button class="opt ${S.size===k?'on':''}" onclick="setOpt('size','${k}')">${S.size===k?'✓ ':''}${SIZES[k].name}</button>`).join('')}</div>
+    <div class="set"><h3>3 · Printer language</h3><p>Leave on ZPL. Only switch to TSPL if the test label comes out as gibberish or nothing prints.</p>
+      <button class="opt ${S.lang==='zpl'?'on':''}" onclick="setOpt('lang','zpl')">${S.lang==='zpl'?'✓ ':''}ZPL</button>
+      <button class="opt ${S.lang==='tspl'?'on':''}" onclick="setOpt('lang','tspl')">${S.lang==='tspl'?'✓ ':''}TSPL</button></div>
+    <div class="set"><h3>4 · Nudge the print</h3><p>Only if the print is off-center on the label. 8 dots ≈ 1 mm.</p>
+      <div class="nud">Left/right: <button onclick="nudge('offX',-8)">←</button><span>${S.offX}</span><button onclick="nudge('offX',8)">→</button>
+      &nbsp; Up/down: <button onclick="nudge('offY',-8)">↑</button><span>${S.offY}</span><button onclick="nudge('offY',8)">↓</button></div></div>
+    <div class="set"><h3>Preview</h3><div class="prev"><img src="${prev}" alt="Label preview" style="max-height:420px"></div></div>
+    <div class="set"><h3>Signed in</h3><p>${esc(S.user&&S.user.email||'')}</p><button class="sbtn" onclick="firebase.auth().signOut()">Sign out</button></div>
+  </div>`;
+}
+</script>
+</body>
+</html>

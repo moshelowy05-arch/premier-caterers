@@ -26,6 +26,7 @@ Rules for making changes are in [CLAUDE.md](CLAUDE.md).
 | `gallery.html` / `photos.html` | Event photo albums | Clients / staff |
 | `linens.html` | Linen colors page linked from the client portal | Clients |
 | `linen-count.html` | Weekly count of the linens we own (by size or by color), desk overview, minimums | Kenny, Barry, kitchen (PIN) |
+| `chef-labels.html` | Chef pan labels — pick job, item, number of pans, print on the USB label printer (iDPRT iD880) | Kitchen tablet (kitchen login) |
 
 Supporting files served by address: `styles.css`, `heic-to.js` (photo converter
 for `photos.html`), `eventday-icon-*.png`, `eventday.webmanifest`,
