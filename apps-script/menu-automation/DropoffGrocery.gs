@@ -1,5 +1,5 @@
 /**
- * DropoffGrocery.gs — Premier Caterers   (Ctrl+F word: DROPOFF-ROBOT-V2)
+ * DropoffGrocery.gs — Premier Caterers   (Ctrl+F word: DROPOFF-ROBOT-V3)
  * ------------------------------------------------------------------
  * Writes each drop-off order's items onto that week's W/E Google Sheet,
  * on the job's tab (#15, #6 ...), one line per item:
@@ -22,6 +22,11 @@
  *  - Items with no known vendor say "? new item" (yellow) — add them to
  *    DG_VENDORS below when you know the vendor.
  *  - It never emails anyone.
+ *  - VENDOR LIST (added Dec 9 2026): every hour it also puts a "by vendor"
+ *    list in columns H-M of each job tab (#1, #2 ...) on this week's and
+ *    next week's W/E sheets, if the tab doesn't have one yet. It's one
+ *    formula in H1, so it updates itself. It never writes over anything
+ *    already in H1:M3, and never touches columns A-F.
  *
  * ONE-TIME TEST (safe — works on a COPY, real sheet untouched):
  *   Pick  DG_testOnCopy  in the function list at the top, click Run.
@@ -261,8 +266,51 @@ function DG_testOnCopy() {
 function DG_run() {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) { Logger.log('Another run is busy — skipping.'); return; }
-  try { Logger.log(DG_core_({ test: false }).join('\n')); }
+  try {
+    Logger.log(DG_core_({ test: false }).join('\n'));
+    Logger.log(DG_vendorLists_().join('\n'));
+  }
   finally { lock.releaseLock(); }
+}
+
+/* ================= vendor list on each job tab ================= */
+
+// Same items as A-F, sorted by vendor (column F). Skips blank rows and the
+// yellow ✕ ORDER CHANGED lines. Reads A2:F400 — the same rows the front
+// sheet's auto lists read.
+var DG_VENDOR_FORMULA = '=LET(r,A2:F400,d,IFERROR(FILTER(r,INDEX(r,0,1)<>"",INDEX(r,0,1)<>"✕"),""),' +
+  'h,{"BY VENDOR — fills itself in, don\'t type in H-M","","","","",""},' +
+  'IF(INDEX(d,1,1)="",h,VSTACK(h,SORT(d,ARRAYFORMULA(LOWER(INDEX(d,0,6))),TRUE))))';
+
+// Run by hand once (pick DG_vendorListsNow, click Run) to do it right away.
+function DG_vendorListsNow() { Logger.log(DG_vendorLists_().join('\n')); }
+
+function DG_vendorLists_() {
+  var log = [];
+  var now = new Date();
+  var ymd = Utilities.formatDate(now, DG_TZ, 'yyyy-MM-dd').split('-').map(Number);
+  var base = new Date(ymd[0], ymd[1] - 1, ymd[2], 12);
+  var toSunday = (7 - base.getDay()) % 7;
+  [0, 7].forEach(function (extra) {
+    var sun = new Date(base.getTime() + (toSunday + extra) * 86400000);
+    var want = [sun.getMonth() + 1, sun.getDate(), sun.getFullYear() % 100].join('/');
+    var file = DG_findWeek_(want);
+    if (!file) { log.push('Vendor list: no W/E ' + want + ' sheet yet.'); return; }
+    var ss = SpreadsheetApp.openById(file.getId());
+    ss.getSheets().forEach(function (sh) {
+      if (!/^#\s*\d+$/.test(sh.getName().trim())) return;
+      if (sh.getRange('H1').getFormula()) return;              // already there
+      if (sh.getMaxColumns() < 13) sh.insertColumnsAfter(sh.getMaxColumns(), 13 - sh.getMaxColumns());
+      var top = sh.getRange('H1:M3').getDisplayValues();
+      var used = top.some(function (row) { return row.some(function (c) { return String(c).trim() !== ''; }); });
+      if (used) { log.push('Vendor list: skipped ' + file.getName() + ' ' + sh.getName() + ' (H1:M3 not empty)'); return; }
+      sh.getRange('H1').setFormula(DG_VENDOR_FORMULA);
+      sh.getRange('H1').setFontWeight('bold');
+      log.push('Vendor list: added on ' + file.getName() + ' ' + sh.getName());
+    });
+  });
+  if (!log.length) log.push('Vendor list: nothing new.');
+  return log;
 }
 
 /* ================= the work ================= */
